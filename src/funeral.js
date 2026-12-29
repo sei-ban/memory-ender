@@ -34,8 +34,9 @@
       this.endText = ME.text(this, W / 2, H - 22, ME.FUNERAL_TEXT.end, 'small', '#9fb3c8').setOrigin(0.5).setAlpha(0).setDepth(21);
       this.cursor = new ME.Cursor(this); this.input.setDefaultCursor('none');
 
-      this.input.on('pointerdown', p => this.onDown(this.at(p)));
-      this.input.on('pointerup', () => this.onUp());
+      this.pad = new ME.Pad(this); this.ptr = null;
+      this.input.on('pointerdown', p => { if (this.pad.down(p)) return; this.ptr = p; this.onDown(this.at(p)); });
+      this.input.on('pointerup', p => { if (!this.pad.up(p) && (!this.ptr || p === this.ptr)) this.onUp(); });
       this.coach = new ME.Coach(this, H - 30);
       this.cameras.main.fadeIn(900, 255, 255, 255);
     }
@@ -54,7 +55,7 @@
       if (this.phase !== 'armor') return;
       const q = this.nextPart(); if (!q) return;
       const pp = this.partPos(q);
-      if (Math.hypot(p.x - pp.x, p.y - pp.y) < q.r * 1.3) { this.grab = { part: q, sx: p.x, sy: p.y }; q.state = 'grab'; ME.sfx.play('grab'); }
+      if (Math.hypot(p.x - pp.x, p.y - pp.y) < q.r * (ME.TOUCH ? 1.8 : 1.3)) { this.grab = { part: q, sx: p.x, sy: p.y }; q.state = 'grab'; ME.sfx.play('grab'); }
     }
 
     onUp() {
@@ -101,7 +102,8 @@
     update(time, deltaMs) {
       const dt = Math.min(deltaMs / 1000, 0.05);
       this.t += dt; this.dt = dt;
-      const F = this.F, p = this.at(this.input.activePointer);
+      const F = this.F, p = this.at(this.ptr || this.input.activePointer);
+      this.pad.tick(); if (this.grab && !p.isDown) this.onUp();
 
       if (this.phase === 'armor' && this.grab) {
         const q = this.grab.part, dx = p.x - this.grab.sx, dy = p.y - this.grab.sy, d = Math.hypot(dx, dy);
@@ -183,7 +185,7 @@
         const last = beats[beats.length - 1].at;
         if (r.t > last + 3.5 && this.endText.alpha === 0) {
           ME.sfx.play('end');
-          this.tweens.add({ targets: this.endText, alpha: 1, duration: 800, onComplete: () => this.input.once('pointerdown', () => this.scene.start('Title')) });
+          this.tweens.add({ targets: this.endText, alpha: 1, duration: 800, onComplete: () => this.input.once('pointerup', () => this.scene.start('Title')) });
         }
       }
 
@@ -194,10 +196,10 @@
 
     // ---------- 그리기 (도트 화면) ----------
     draw() {
-      const fb = this.stage.fb, m = this.at(this.input.activePointer);
-      if (this.phase === 'room') { this.coach.set(null); this.cursor.set(m.x, m.y, false, this.endText.alpha > 0); ME.drawEnding(fb, this.room, this.room.t); this.stage.present(this.dt); return; }
+      const fb = this.stage.fb, m = this.at(this.ptr && ME.TOUCH ? this.ptr : this.input.activePointer), see = !ME.TOUCH || m.isDown;
+      if (this.phase === 'room') { this.coach.set(null); this.cursor.set(m.x, m.y, false, see && this.endText.alpha > 0); ME.drawEnding(fb, this.room, this.room.t); this.stage.present(this.dt); return; }
       if (this.phase === 'memory' && this.mem) { // 옛 필름처럼 초당 24장으로 그린다
-        this.memAcc += this.dt; this.coach.set(null); this.cursor.set(m.x, m.y, false);
+        this.memAcc += this.dt; this.coach.set(null); this.cursor.set(m.x, m.y, false, see);
         if (this.memAcc >= 1 / 24) { this.memAcc = Math.min(this.memAcc - 1 / 24, 1 / 24); ME.drawMemory(fb, this.mem.part.scene, this.mem.t); this.stage.present(this.dt); }
         return;
       }
@@ -236,7 +238,7 @@
       else if (this.phase === 'armor' && this.grab) step = { icon: 'drag', text: '놓지 말고 더 멀리 끌어당기세요' };
       else if (this.phase === 'cinema' && this.cine.t > 1.2 && this.cine.prog < 1) step = { icon: 'hold', text: this.cine.holding ? '그대로 누르고 있으세요' : '빛나는 망자를 겨누고 마우스를 꾹 누르고 있으세요' };
       this.coach.set(step); this.coach.draw(fb, this.dt);
-      this.cursor.set(m.x, m.y, !!this.grab || (this.phase === 'cinema' && this.cine.holding), !(this.phase === 'dissolve' || this.phase === 'white'));
+      this.cursor.set(m.x, m.y, !!this.grab || (this.phase === 'cinema' && this.cine.holding), see && !(this.phase === 'dissolve' || this.phase === 'white'));
       this.stage.present(this.dt);
     }
     drawKnight(fb, cold) {

@@ -21,6 +21,7 @@ ME.CHASE = {
   captureRing: 1.0,     // 타이밍 링 시간(초)
   judge: 0.25,          // 판정 여유(±초)
   captureRadius: 40,    // 클릭 판정 반경(px)
+  touchRadius: 1.6,     // 터치에서는 손가락이 굵어 판정 반경을 이만큼 곱한다
 
   // ② 흡수
   mashNeed: 10,         // 필요 연타 수

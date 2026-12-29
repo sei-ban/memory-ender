@@ -10,7 +10,7 @@
       this.stage = new ME.Stage(this);
       this.input.setDefaultCursor('default');   // 추격, 추리에서 숨긴 커서를 되돌림
       const go = (key) => {
-        if (this.leaving) return; this.leaving = true;
+        if (this.leaving) return; this.leaving = true; ME.goFull();
         this.cameras.main.fadeOut(500, 0, 0, 0);
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(key));
       };
@@ -20,7 +20,7 @@
       const button = (x, y, w, label, kind, fn, sel) => {
         const b = { x, y, w, h: 32, on: false, layer, sel }; this.btns.push(b);
         const t = text(x, y, label, kind, '#ffe9cf').setOrigin(0.5);
-        const z = this.add.zone(x, y, w, 32).setInteractive({ useHandCursor: true }).on('pointerover', () => { b.on = true; t.setColor('#ffffff'); }).on('pointerout', () => { b.on = false; t.setColor('#ffe9cf'); }).on('pointerup', () => { b.on = false; fn(); });
+        const z = this.add.zone(x, y, w, ME.TOUCH ? 44 : 32).setInteractive({ useHandCursor: true }).on('pointerover', () => { b.on = true; t.setColor('#ffffff'); }).on('pointerout', () => { b.on = false; t.setColor('#ffe9cf'); }).on('pointerup', () => { b.on = false; fn(); });
         this.layers[layer].push(z);
       };
       const click = () => { ME.sfx.unlock(); ME.sfx.play('ui'); };
@@ -33,7 +33,7 @@
       [['1. 추리', 'Investigate'], ['2. 추격', 'Chase'], ['3. 장례', 'Funeral']].forEach(([label, key], i) => button(W / 2 + (i - 1) * 118, 494, 106, label, 'small', () => { click(); go(key); }));
       // 설정 버튼에는 두 언어를 함께 적는다 (한국어를 모르는 사람도 언어를 바꿀 수 있게)
       button(W - 84, 32, 128, '설정 / 設定', 'small', () => { click(); this.openSettings(true); });
-      text(W - 20, H - 16, 'Esc: 설정', 'small', '#c08a88').setOrigin(1, 1);
+      if (!ME.TOUCH) text(W - 20, H - 16, 'Esc: 설정', 'small', '#c08a88').setOrigin(1, 1);
 
       // ---------- 설정 창 ----------
       layer = 'set';
@@ -41,7 +41,7 @@
       text(W / 2, y, '설정', 'title', '#fff0cf').setOrigin(0.5); y += 50;
       const label = (s) => text(LX, y, s, 'body', '#ffd9b0').setOrigin(0, 0.5);
       label('언어');
-      [['한국어', 'ko'], ['日本語', 'ja']].forEach(([s, lang], i) => button(CX + 60 + i * 132, y, 120, s, 'small', () => { if (ME.LANG === lang) return; click(); ME.setLang(lang); this.reopen = true; this.scene.restart(); }, () => ME.LANG === lang));
+      [['한국어', 'ko'], ['日本語', 'ja']].forEach(([s, lang], i) => button(CX + 60 + i * 132, y, 120, s, 'small', () => { if (ME.LANG === lang) return; click(); ME.setLang(lang); ME.checkTurn(); this.reopen = true; this.scene.restart(); }, () => ME.LANG === lang));
       y += 44; label('소리');
       [['켜기', false], ['끄기', true]].forEach(([s, m], i) => button(CX + 60 + i * 132, y, 120, s, 'small', () => { if (ME.sfx.isMuted() !== m) ME.sfx.toggleMute(); click(); }, () => ME.sfx.isMuted() === m));
       y += 44; label('음량');
@@ -96,11 +96,14 @@
     const now = performance.now(); if (now - escAt < 600) return;
     const g = window.__meGame, title = g.scene.getScene('Title');
     if (title.sys.isActive() && !title.leaving) { ME.sfx.unlock(); ME.sfx.play('ui'); title.openSettings(!title.settings); return; }
-    escAt = now;
+    escAt = now; ME.toTitle();
+  });
+  ME.toTitle = () => {
+    const g = window.__meGame, title = g.scene.getScene('Title');
     ME.sfx.bgmStop(); ME.sfx.humOff(); if (ME.sfx.pullOff) ME.sfx.pullOff();
     g.scene.scenes.forEach(sc => { if (sc.scene.key !== 'Title' && (sc.sys.isActive() || sc.sys.isPaused() || sc.sys.isVisible())) sc.scene.stop(); });
     if (title.sys.isActive()) title.scene.restart(); else g.scene.start('Title');
-  });
+  };
 
   // 화면이 출력 크기보다 작으면 부드럽게 줄이고, 크면 도트를 또렷하게 키운다
   const crisp = () => { const c = document.querySelector('#game canvas'); if (c) c.style.imageRendering = c.clientWidth * (window.devicePixelRatio || 1) >= W * ME.Z - 1 ? 'pixelated' : 'auto'; };
@@ -110,11 +113,14 @@
       parent: 'game',
       width: W * ME.Z, height: H * ME.Z,
       backgroundColor: '#0a0610',
+      input: { activePointers: 3, touch: { target: document.getElementById('game') } },   // 화면 양옆의 빈 곳을 눌러도 조작된다
       pixelArt: true, roundPixels: true,
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
       scene: [TitleScene, ME.InvestigateScene, ME.ChaseScene, ME.FuneralScene],
     });
-    window.__meGame.events.once('ready', crisp); window.addEventListener('resize', () => setTimeout(crisp, 50));
+    window.__meGame.events.once('ready', () => { crisp(); ME.checkTurn(); });
+    // 터치 뒤에 따라오는 가짜 마우스 입력과 화면 밀림을 막는다
+    ['touchstart', 'touchmove', 'touchend'].forEach(k => document.addEventListener(k, e => { if (e.cancelable && document.getElementById('game').contains(e.target)) e.preventDefault(); }, { passive: false })); window.addEventListener('resize', () => setTimeout(crisp, 50));
   };
   // 글꼴을 먼저 받아야 첫 화면부터 도트 글자로 나온다. 늦어지면 기본 글꼴로 시작한다
   const fonts = ['12px Galmuri11', '15px Galmuri14', '18px Galmuri11Bold'].map(f => document.fonts ? document.fonts.load(f, '가Aあ') : null);

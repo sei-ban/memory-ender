@@ -269,6 +269,7 @@
       cam.shake = (ms, it) => { if (it * 480 >= this.shakeI * (this.shakeT > 0 ? this.shakeT / this.shakeD : 0)) { this.shakeT = this.shakeD = ms / 1000; this.shakeI = it * 480; } return cam; };
     }
     present(dt) {
+      if (this.overlay) this.overlay(this.fb, dt);
       let ox = 0, oy = 0;
       if (this.shakeT > 0) { this.shakeT -= dt || 0.016; const k = Math.max(0, this.shakeT / this.shakeD) * this.shakeI; ox = Math.round((Math.random() * 2 - 1) * k); oy = Math.round((Math.random() * 2 - 1) * k); }
       const S = this.fb.d, D = this.out;
@@ -285,13 +286,13 @@
     small: ['Galmuri11', 12], body: ['Galmuri14', 15], line: ['Galmuri14', 22.5], bodyB: ['Galmuri11Bold', 12], head: ['Galmuri11Bold', 18], title: ['Galmuri11Bold', 24], logo: ['Galmuri11Bold', 48],
   };
   ME.text = function (scene, x, y, str, kind, color, o) {
-    let [f, s] = KIND[kind]; o = Object.assign({}, o);
+    let [f, s] = KIND[kind === 'small' && ME.TOUCH ? 'body' : kind]; o = Object.assign({}, o);   // 작은 화면에서는 작은 글자를 키운다
     const ja = ME.LANG === 'ja';
     if (ja && f === 'Galmuri11Bold') f = 'Galmuri11';   // 굵은 글꼴에는 한자가 없다
     const family = '"' + f + '",' + (ja ? '"Yu Gothic","Meiryo","Hiragino Sans"' : '"Malgun Gothic","Apple SD Gothic Neo"') + ',sans-serif';
     if (ja && o.wordWrap) { const w = o.wordWrap.width; o.wordWrap = { callback: v => ME.wrapJa(v, w, s + 'px ' + family) }; }
     const t = scene.add.text(x, y, ME.t(str), Object.assign({ fontFamily: family, fontSize: s + 'px', color: color || '#ffffff', resolution: ME.Z }, o));
-    if (ja) { const set = t.setText; t.setText = v => set.call(t, ME.t(v)); }
+    const set = t.setText; t.setText = v => set.call(t, ME.t(v));
     return t;
   };
 })();

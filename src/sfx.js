@@ -252,6 +252,7 @@
     play: (name, arg) => { try { S[name] && S[name](arg); } catch (e) { /* 소리는 실패해도 게임은 계속 */ } },
     humOn, humOff, pullOn, pullOff, bgmStart, bgmStop, bgmName: () => bgm && bgm.name,
     toggleMute: () => { muted = !muted; save('muted', muted ? '1' : '0'); if (muted) humOff(); return muted; },
+    sleep: (on) => { if (ctx) { if (on) ctx.suspend(); else ctx.resume(); } },   // 화면을 벗어나면 소리를 멈춘다
     volume: () => vol,   // 0~10
     setVolume: (v) => { vol = Math.max(0, Math.min(10, Math.round(v))); save('volume', vol); if (master) master.gain.setTargetAtTime(GAIN * vol / 10, ctx.currentTime, 0.02); },
     isMuted: () => muted,

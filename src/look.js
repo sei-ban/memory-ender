@@ -36,7 +36,7 @@
     }
     draw(fb, dt) {
       this.t += dt; const st = this.step; if (!st) return;
-      const iconW = { keys: 92, space: 84, drag: 52 }[st.icon] || 28, tw = this.txt.width, w = iconW + 12 + tw + 28, x0 = Math.round(ME.W / 4 - w / 4) * 2, y = this.y, a = Math.min(1, this.t * 4);
+      const iconW = ME.TOUCH ? 40 : { keys: 92, space: 84, drag: 52 }[st.icon] || 28, tw = this.txt.width, w = iconW + 12 + tw + 28, x0 = Math.round(ME.W / 4 - w / 4) * 2, y = this.y, a = Math.min(1, this.t * 4);
       ME.frame(fb, x0 / 2, y / 2 - 11, w / 2, 22, GOLD, a);
       this.txt.setPosition(x0 + 14 + iconW + 12, y).setAlpha(a);
       const ix = (x0 + 14) / 2, cy = y / 2, blink = Math.sin(this.t * 8) > 0;
@@ -45,7 +45,13 @@
         if (!this.keyTxt.find(t => t.__l === label)) { const t = ME.text(this.s, 0, 0, label, 'small', '#1a1020').setOrigin(0.5).setDepth(42); t.__l = label; this.keyTxt.push(t); }
         this.keyTxt.find(t => t.__l === label).setPosition((x + cw / 2) * 2, (yy + 4 + d) * 2).setAlpha(a);
       };
-      if (st.icon === 'keys') { const p = Math.floor(this.t * 2.5) % 4; cap(ix + 15, cy - 9.5 | 0, 13, 'W', p === 0); cap(ix, cy + 1 | 0, 13, 'A', p === 1); cap(ix + 15, cy + 1 | 0, 13, 'S', p === 2); cap(ix + 30, cy + 1 | 0, 13, 'D', p === 3); }
+      if (ME.TOUCH) { // 손가락 표시: 밀기, 점프, 누르기, 꾹 누르기, 끌기
+        const X = ix + 10, Y = cy, k = st.icon, slide = k === 'keys' || k === 'aim' || k === 'drag', s = Math.sin(this.t * 3);
+        if (k === 'space') { fb.ring(X, Y, 9, 1.4, CREAM, a); const u = blink ? 1 : 0; for (let i = 0; i < 5; i++) fb.rect(X - i, Y - 5 + i - u, i * 2 + 1, 1, GOLD, a); fb.rect(X - 1, Y - u, 3, 5, GOLD, a); }
+        else if (slide) { fb.ring(X, Y, 9, 1, CREAM, 0.7 * a); fb.ell(X + s * 5, Y + (k === 'keys' ? Math.cos(this.t * 3) * 5 : 0), 4, 4, GOLD, a); }
+        else { const on = k === 'click' ? blink : k === 'mash' ? Math.sin(this.t * 30) > 0 : true; fb.ell(X, Y, on ? 5 : 4, on ? 5 : 4, on ? GOLD : CREAM, a); if (k === 'hold') fb.ring(X, Y, 9, 2, GOLD, a, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (this.t % 1.6) / 1.2)); else if (on) fb.ring(X, Y, 9, 1, CREAM, 0.8 * a); }
+      }
+      else if (st.icon === 'keys') { const p = Math.floor(this.t * 2.5) % 4; cap(ix + 15, cy - 9.5 | 0, 13, 'W', p === 0); cap(ix, cy + 1 | 0, 13, 'A', p === 1); cap(ix + 15, cy + 1 | 0, 13, 'S', p === 2); cap(ix + 30, cy + 1 | 0, 13, 'D', p === 3); }
       else if (st.icon === 'space') cap(ix, cy - 4 | 0, 42, 'SPACE', blink);
       else {
         const mx = Math.round(ix), my = Math.round(cy - 8), on = st.icon === 'click' ? blink : st.icon === 'mash' ? Math.sin(this.t * 30) > 0 : st.icon !== 'aim';

@@ -33,10 +33,10 @@
       this.player = { x: I.startX || 480, y: I.startY || 470 };
       this.mouse = { x: W / 2, y: H / 2, down: false, clicked: false };
       const at = (p) => { this.mouse.x = p.x / ME.Z; this.mouse.y = p.y / ME.Z; };
-      this.input.on('pointermove', at);
-      this.input.on('pointerdown', p => { at(p); this.mouse.down = true; this.mouse.clicked = true; });
-      this.input.on('pointerup', () => { this.mouse.down = false; });
-      this.input.on('gameout', () => { this.mouse.down = false; });
+      this.input.on('pointermove', p => { if (!this.pad.move(p)) at(p); });
+      this.input.on('pointerdown', p => { if (this.pad.down(p)) return; at(p); this.mouse.down = true; this.mouse.clicked = true; });
+      this.input.on('pointerup', p => { if (!this.pad.up(p)) this.mouse.down = false; });
+      this.input.on('gameout', () => { if (!ME.TOUCH) this.mouse.down = false; });
       this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
       this.input.setDefaultCursor('none');
 
@@ -47,7 +47,8 @@
       this.openPanel(T.intro, null);
       this.coach = new ME.Coach(this, 82);
       this.tut = { stage: 0, moved: 0, lastX: this.player.x, lastY: this.player.y, aimT: 0 };
-      this.cursor = new ME.Cursor(this);
+      this.cursor = new ME.Cursor(this); this.aim = -Math.PI / 2;
+      this.pad = new ME.Pad(this, { sticks: true, active: () => this.phase === 'explore' || this.phase === 'open' });
       this.cameras.main.fadeIn(500, 0, 0, 0);
     }
 
@@ -81,11 +82,20 @@
       const k = this.keys;
       let vx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
       let vy = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
-      const len = Math.hypot(vx, vy) || 1;
-      vx = vx / len * I.moveSpeed * dt; vy = vy / len * I.moveSpeed * dt;
+      const len = Math.hypot(vx, vy) || 1, s = this.pad.vec('L');
+      vx /= len; vy /= len; if (s) { vx = s.x * s.m; vy = s.y * s.m; }
+      vx *= I.moveSpeed * dt; vy *= I.moveSpeed * dt;
       const p = this.player; this.walk = !!(vx || vy);
       if (!this.blocked(p.x + vx, p.y)) p.x += vx;
       if (!this.blocked(p.x, p.y + vy)) p.y += vy;
+    }
+
+    // 터치: 오른쪽을 민 방향으로 조등을 겨눈다. 손을 떼고 걸으면 걷는 쪽을 비춘다
+    touchAim() {
+      this.pad.tick(); if (!this.pad.on()) return;
+      const r = this.pad.vec('R'), l = this.pad.vec('L'), p = this.player, m = this.mouse;
+      if (r && r.m) this.aim = Math.atan2(r.y, r.x); else if (!r && l && l.m) this.aim = Math.atan2(l.y, l.x);
+      m.x = p.x + Math.cos(this.aim) * 130; m.y = p.y + Math.sin(this.aim) * 130; m.down = !!r;
     }
 
     // ---------- 전파 탐색 ----------
@@ -133,7 +143,7 @@
     // ---------- 메인 루프 ----------
     update(time, deltaMs) {
       const dt = Math.min(0.05, deltaMs / 1000), m = this.mouse;
-      this.t += dt; this.dt = dt; this.walk = false;
+      this.t += dt; this.dt = dt; this.walk = false; this.touchAim();
       if (this.phase === 'intro' || this.phase === 'card' || this.phase === 'wrong') {
         if (m.clicked) {
           ME.sfx.play('ui');
@@ -287,7 +297,7 @@
         (this.choiceRects || []).forEach(r => { const m = this.mouse, on = m.x > r.x && m.x < r.x + r.w && m.y > r.y && m.y < r.y + r.h; fb.rect(r.x / 2, r.y / 2, r.w / 2, r.h / 2, on ? 0x2f6a8c : 0x24304e).box(r.x / 2, r.y / 2, r.w / 2, r.h / 2, on ? 0xbff3ff : 0x4a6a8a).rect(r.x / 2, r.y / 2 + r.h / 2, r.w / 2, 1, 0x060812); });
       }
       if (playing) this.coach.draw(fb, this.dt); else { this.coach.set(null); }
-      this.cursor.set(this.mouse.x, this.mouse.y, scanning);
+      this.cursor.set(this.mouse.x, this.mouse.y, scanning, !ME.TOUCH || scanning);
       this.stage.present(this.dt);
     }
   }

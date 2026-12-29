@@ -28,10 +28,10 @@
       // 입력
       this.mouse = { x: W / 2, y: H / 2, down: false, clicked: false };
       const at = (p) => { this.mouse.x = p.x / ME.Z; this.mouse.y = p.y / ME.Z; };
-      this.input.on('pointermove', at);
-      this.input.on('pointerdown', p => { at(p); this.mouse.down = true; this.mouse.clicked = true; });
-      this.input.on('pointerup', () => { this.mouse.down = false; });
-      this.input.on('gameout', () => { this.mouse.down = false; });
+      this.input.on('pointermove', p => { if (!this.pad.move(p)) at(p); });
+      this.input.on('pointerdown', p => { if (this.pad.down(p)) return; at(p); this.mouse.p = p; this.mouse.down = true; this.mouse.clicked = true; });
+      this.input.on('pointerup', p => { if (!this.pad.up(p)) this.mouse.down = false; });
+      this.input.on('gameout', () => { if (!ME.TOUCH) this.mouse.down = false; });
       this.keys = this.input.keyboard.addKeys('SPACE,W,UP');
       this.input.setDefaultCursor('none');
 
@@ -43,6 +43,7 @@
       this.txtBubble = ME.text(this, 0, 0, '', 'body', '#2a1420', { align: 'center', wordWrap: { width: 240 } }).setOrigin(0.5).setDepth(31);
       this.learned = { capture: false, absorb: false, fire: false, jumps: 0 };
       this.cursor = new ME.Cursor(this);
+      this.pad = new ME.Pad(this, { jump: true, active: () => this.mode === 'play' && !this.finale });
       this.cameras.main.fadeIn(600, 255, 255, 255);
     }
 
@@ -122,7 +123,7 @@
         o.life -= dt; o.ph += dt; o.x += o.vx * dt; o.y = o.baseY + Math.sin(o.ph * 2) * 10;
         if (m.clicked) {
           this.emitWave(m.x, m.y);
-          const onIt = Math.hypot(m.x - o.x, m.y - o.y) < C.captureRadius;
+          const onIt = Math.hypot(m.x - o.x, m.y - o.y) < C.captureRadius * (ME.TOUCH ? C.touchRadius : 1);
           if (onIt && Math.abs(o.life) <= C.judge) {
             Object.assign(o, { state: 'absorb', prog: 0, hits: 0, mashT: C.mashTime, kick: 0, sx: o.x, sy: o.y, ph: 0 });
             this.hitstop = 0.06; this.burst(o.x, o.y, 14, 0x78e6ff); ME.sfx.play('catch');
@@ -265,7 +266,8 @@
     update(time, deltaMs) {
       let dt = Math.min(0.05, deltaMs / 1000); this.dt = dt;
       const m = this.mouse;
-      const pressed = Phaser.Input.Keyboard.JustDown(this.keys.SPACE) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.UP);
+      this.pad.tick(); if (ME.TOUCH && m.down && m.p && !m.p.isDown) m.down = false;
+      const pressed = this.pad.jump() || Phaser.Input.Keyboard.JustDown(this.keys.SPACE) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.UP);
       // 착지 직전이나 화면이 멈칫하는 순간에 누른 점프도 놓치지 않고 받아 둔다
       if (pressed) this.jumpBuf = C.jumpBuffer; else if (this.jumpBuf > 0) this.jumpBuf -= dt;
       const jump = this.jumpBuf > 0;
@@ -482,7 +484,7 @@
       if (this.overlay) { fb.rect(0, 0, ME.PW, ME.PH, 0x0c0612, 0.66); ME.frame(fb, 110, 78, 260, 104, 0xffd28a); }
       else this.updateCoach();
       if (!this.overlay) this.updateBubble();
-      const m = this.mouse, on = this.orb.state === 'absorb' || this.orb.state === 'charged' || (F && F.pull); this.cursor.set(m.x, m.y, on);
+      const m = this.mouse, on = this.orb.state === 'absorb' || this.orb.state === 'charged' || (F && F.pull); this.cursor.set(m.x, m.y, on, !ME.TOUCH || m.down);
     }
   }
   ME.ChaseScene = ChaseScene;
