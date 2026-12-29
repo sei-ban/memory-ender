@@ -1,79 +1,30 @@
-// 화면 질감: 월드는 도트로 깎고(픽셀화), 글자는 선명하게 남긴다
-// 메인 카메라 = 그림(픽셀화 + 비네트), UI 카메라 = 글자만
-(function () {
-  ME.LOOK = { pixel: 0, vignette: 0.32 };
-
-  ME.applyLook = function (scene, opt = {}) {
-    const L = Object.assign({}, ME.LOOK, opt);
-    const main = scene.cameras.main;
-    const ui = scene.cameras.add(0, 0, ME.W, ME.H);
-    const isUi = (o) => o.type === 'Text' || o.__ui;
-    const route = (o) => { if (isUi(o)) main.ignore(o); else ui.ignore(o); };
-    scene.children.list.forEach(route);
-    scene.sys.events.on('addedtoscene', route);
-    scene.events.once('shutdown', () => scene.sys.events.off('addedtoscene', route));
-    if (main.postFX) {
-      if (L.pixel > 0) main.postFX.addPixelate(L.pixel);
-      if (L.vignette > 0) main.postFX.addVignette(0.5, 0.5, 0.95, L.vignette);
-    }
-    // 페이드·플래시는 글자 카메라도 같이
-    ['fadeIn', 'fadeOut', 'flash'].forEach((fn) => {
-      const orig = main[fn].bind(main);
-      main[fn] = (...a) => { ui[fn](...a); return orig(...a); };
-    });
-    scene.uiCam = ui;
-    return ui;
-  };
-
-  // 도트용 결정적 난수
-  ME.hash = function (n) { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
-
-  // 캔버스에 그라데이션을 계단(밴드)으로 그린다: 도트 하늘 느낌
-  ME.bandSky = function (c, x, y, w, h, stops, bands) {
-    const lerp = (a, b, t) => a + (b - a) * t;
-    const hex = (s) => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-    const at = (t) => {
-      for (let i = 0; i < stops.length - 1; i++) {
-        const [t0, c0] = stops[i], [t1, c1] = stops[i + 1];
-        if (t <= t1) { const k = (t - t0) / (t1 - t0), A = hex(c0), B = hex(c1); return A.map((v, j) => Math.round(lerp(v, B[j], k))); }
-      }
-      return hex(stops[stops.length - 1][1]);
-    };
-    const bh = h / bands;
-    for (let i = 0; i < bands; i++) {
-      const [r, g, b] = at(i / (bands - 1));
-      c.fillStyle = `rgb(${r},${g},${b})`; c.fillRect(x, Math.floor(y + i * bh), w, Math.ceil(bh) + 1);
-      // 밴드 경계에 체크무늬 디더
-      if (i > 0) {
-        const [r2, g2, b2] = at((i - 1) / (bands - 1));
-        c.fillStyle = `rgb(${r2},${g2},${b2})`;
-        const yy = Math.floor(y + i * bh);
-        for (let xx = x; xx < x + w; xx += 4) { c.fillRect(xx + ((yy / 2) % 2 ? 2 : 0), yy, 2, 2); }
-      }
-    }
-  };
-
-  // 능선 실루엣 (캔버스)
-  ME.ridge = function (c, w, baseY, amp, freq, seed, color, jag) {
-    c.fillStyle = color; c.beginPath(); c.moveTo(0, baseY + 400);
-    for (let x = 0; x <= w; x += 4) {
-      const y = baseY - amp * (0.5 + 0.3 * Math.sin((x + seed) * freq) + 0.2 * Math.sin((x + seed * 3) * freq * 2.7))
-        - (jag ? (ME.hash(Math.floor(x / 8) + seed) * jag) : 0);
-      c.lineTo(x, Math.round(y / 2) * 2);
-    }
-    c.lineTo(w, baseY + 400); c.closePath(); c.fill();
-  };
-})();
-
-// ---------- 조작 안내 (화면 아래 안내판 + 목표 위치 표시) ----------
+// 조작 안내판: 화면 아래 안내판 + 목표 위치 표시 (도트 화면에 직접 그린다)
 // icon: 'keys'(WASD) | 'space' | 'click' | 'hold' | 'mash' | 'drag' | 'aim'
 (function () {
-  const font = { fontFamily: '"Malgun Gothic","Apple SD Gothic Neo",sans-serif' };
-  class Coach {
+  const GOLD = 0xffd28a, CREAM = 0xf4ead8, INK = 0x0e0814;
+  // 안내판과 정보창에 함께 쓰는 틀
+  ME.frame = function (fb, x, y, w, h, edge, a) {
+    a = a == null ? 1 : a; x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    fb.rect(x + 1, y, w - 2, h, INK, 0.84 * a).rect(x, y + 1, 1, h - 2, INK, 0.84 * a).rect(x + w - 1, y + 1, 1, h - 2, INK, 0.84 * a);
+    if (edge != null) { fb.rect(x + 2, y, w - 4, 1, edge, 0.9 * a).rect(x + 2, y + h - 1, w - 4, 1, edge, 0.55 * a).rect(x, y + 2, 1, h - 4, edge, 0.9 * a).rect(x + w - 1, y + 2, 1, h - 4, edge, 0.55 * a).px(x + 1, y + 1, edge, 0.9 * a).px(x + w - 2, y + 1, edge, 0.9 * a).px(x + 1, y + h - 2, edge, 0.55 * a).px(x + w - 2, y + h - 2, edge, 0.55 * a); }
+  };
+  // 조준 커서 (글자 위에 보이도록 따로 올린다)
+  ME.Cursor = class {
+    constructor(scene) {
+      if (!scene.textures.exists('cursor')) {
+        const f = new ME.FB(17, 17); f.ring(8.5, 8.5, 5, 1, 0xffffff); [[8, 0, 1, 5], [8, 12, 1, 5], [0, 8, 5, 1], [12, 8, 5, 1]].forEach(r => f.rect(r[0], r[1], r[2], r[3], 0xffffff)); f.px(8, 8, 0xffffff);
+        const g = new ME.FB(17, 17); for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const on = (i, j) => i >= 0 && j >= 0 && i < 17 && j < 17 && f.d[j * 17 + i]; if (on(x, y)) g.px(x, y, 0xffffff); else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) g.px(x, y, 0x120a18); }
+        const t = scene.textures.createCanvas('cursor', 17, 17); t.getContext().putImageData(new ImageData(new Uint8ClampedArray(g.d.buffer), 17, 17), 0, 0); t.refresh();
+      }
+      this.img = scene.add.image(0, 0, 'cursor').setScale(2).setDepth(60);
+    }
+    set(x, y, on, vis) { this.img.setPosition(Math.round(x), Math.round(y)).setTint(on ? 0x8ff0ff : 0xffffff).setScale(on ? 2.5 : 2).setVisible(vis !== false); }
+  };
+
+  ME.Coach = class {
     constructor(scene, y) {
-      this.s = scene; this.y = y || ME.H - 64; this.t = 0; this.step = null;
-      this.g = scene.add.graphics().setDepth(40);
-      this.txt = scene.add.text(0, this.y, '', { ...font, fontSize: '15px', fontStyle: 'bold', color: '#fff6e4' }).setOrigin(0, 0.5).setDepth(41);
+      this.s = scene; this.y = y || ME.H - 64; this.t = 0; this.step = null; this.key = '';
+      this.txt = ME.text(scene, 0, this.y, '', 'body', '#fff6e4').setOrigin(0, 0.5).setDepth(41);
       this.keyTxt = [];
     }
     set(step) {
@@ -83,59 +34,34 @@
       this.keyTxt.forEach(t => t.destroy()); this.keyTxt = [];
       this.txt.setText(step ? step.text : '');
     }
-    update(dt) {
-      this.t += dt;
-      const g = this.g; g.clear();
-      const st = this.step; if (!st) return;
-      const iconW = st.icon === 'keys' ? 92 : st.icon === 'space' ? 84 : st.icon === 'drag' ? 58 : 34;
-      const tw = this.txt.width, w = iconW + 14 + tw + 32, x0 = Math.round(ME.W / 2 - w / 2), y = this.y;
-      const a = Math.min(1, this.t * 4);
-      g.fillStyle(0x0c0a10, 0.78 * a).fillRoundedRect(x0, y - 22, w, 44, 8);
-      g.lineStyle(2, 0xffd28a, 0.75 * a).strokeRoundedRect(x0, y - 22, w, 44, 8);
-      this.txt.setPosition(x0 + 16 + iconW + 14, y).setAlpha(a);
-      const ix = x0 + 16, blink = Math.sin(this.t * 8) > 0;
-      const cap = (cx, cy, cw, label, on) => {
-        g.fillStyle(on ? 0xffd28a : 0xa89cae, a).fillRoundedRect(cx, cy, cw, 18, 3);
-        g.fillStyle(0x000000, 0.4 * a).fillRect(cx, cy + 15, cw, 3);
-        if (this.keyTxt.length < 6 && label && !this.keyTxt.find(t => t.__l === label + cx)) {
-          const t = this.s.add.text(0, 0, label, { ...font, fontSize: '11px', fontStyle: 'bold', color: '#1a1420' }).setOrigin(0.5).setDepth(42);
-          t.__l = label + cx; t.__x = cx + cw / 2; t.__y = cy + 8; this.keyTxt.push(t);
-        }
+    draw(fb, dt) {
+      this.t += dt; const st = this.step; if (!st) return;
+      const iconW = ME.TOUCH ? 40 : { keys: 92, space: 84, drag: 52 }[st.icon] || 28, tw = this.txt.width, w = iconW + 12 + tw + 28, x0 = Math.round(ME.W / 4 - w / 4) * 2, y = this.y, a = Math.min(1, this.t * 4);
+      ME.frame(fb, x0 / 2, y / 2 - 11, w / 2, 22, GOLD, a);
+      this.txt.setPosition(x0 + 14 + iconW + 12, y).setAlpha(a);
+      const ix = (x0 + 14) / 2, cy = y / 2, blink = Math.sin(this.t * 8) > 0;
+      const cap = (x, yy, cw, label, on) => {
+        const d = on ? 1 : 0; fb.rect(x, yy + d, cw, 9 - d, on ? GOLD : 0x9a90a6, a).rect(x, yy + 8, cw, 1, 0x3a2c40, a).rect(x + 1, yy + d, cw - 2, 1, on ? 0xfff6da : 0xcfc6d8, a);
+        if (!this.keyTxt.find(t => t.__l === label)) { const t = ME.text(this.s, 0, 0, label, 'small', '#1a1020').setOrigin(0.5).setDepth(42); t.__l = label; this.keyTxt.push(t); }
+        this.keyTxt.find(t => t.__l === label).setPosition((x + cw / 2) * 2, (yy + 4 + d) * 2).setAlpha(a);
       };
-      if (st.icon === 'keys') {
-        const ph = Math.floor(this.t * 2.5) % 4;
-        cap(ix + 32, y - 20, 24, 'W', ph === 0); cap(ix + 4, y + 1, 24, 'A', ph === 1);
-        cap(ix + 32, y + 1, 24, 'S', ph === 2); cap(ix + 60, y + 1, 24, 'D', ph === 3);
-      } else if (st.icon === 'space') {
-        cap(ix, y - 9, 84, 'SPACE', blink);
-      } else {
-        // 마우스: 몸통 + 왼쪽 버튼
-        const mx = ix + 6, my = y - 16;
-        g.fillStyle(0xe8e0d0, a).fillRoundedRect(mx, my, 22, 32, 10);
-        let on = false;
-        if (st.icon === 'click') on = blink;
-        else if (st.icon === 'mash') on = Math.sin(this.t * 30) > 0;
-        else if (st.icon === 'hold' || st.icon === 'drag') on = true;
-        g.fillStyle(on ? 0xff6a4a : 0xbfb6a6, a).fillRoundedRect(mx + 1, my + 1, 10, 13, { tl: 9, tr: 0, bl: 0, br: 0 });
-        g.fillStyle(0x6a6070, a).fillRect(mx + 11, my + 2, 1, 12).fillRect(mx + 1, my + 14, 20, 1);
-        if (st.icon === 'hold') { // 누르는 시간 막대
-          const k = (this.t % 1.6) / 1.2;
-          g.fillStyle(0x3a3040, a).fillRect(mx - 2, my + 35, 26, 4);
-          g.fillStyle(0xffd28a, a).fillRect(mx - 2, my + 35, 26 * Math.min(1, k), 4);
-        }
-        if (st.icon === 'drag') { const dx = (this.t * 20) % 14; g.fillStyle(0xffd28a, a).fillTriangle(mx + 30 + dx, my + 10, mx + 30 + dx, my + 22, mx + 38 + dx, my + 16); }
-        if (st.icon === 'aim') { g.lineStyle(2, 0xffd28a, a).strokeCircle(mx + 11, my + 16, 15 + Math.sin(this.t * 4) * 2); }
+      if (ME.TOUCH) { // 손가락 표시: 밀기, 점프, 누르기, 꾹 누르기, 끌기
+        const X = ix + 10, Y = cy, k = st.icon, slide = k === 'keys' || k === 'aim' || k === 'drag', s = Math.sin(this.t * 3);
+        if (k === 'space') { fb.ring(X, Y, 9, 1.4, CREAM, a); const u = blink ? 1 : 0; for (let i = 0; i < 5; i++) fb.rect(X - i, Y - 5 + i - u, i * 2 + 1, 1, GOLD, a); fb.rect(X - 1, Y - u, 3, 5, GOLD, a); }
+        else if (slide) { fb.ring(X, Y, 9, 1, CREAM, 0.7 * a); fb.ell(X + s * 5, Y + (k === 'keys' ? Math.cos(this.t * 3) * 5 : 0), 4, 4, GOLD, a); }
+        else { const on = k === 'click' ? blink : k === 'mash' ? Math.sin(this.t * 30) > 0 : true; fb.ell(X, Y, on ? 5 : 4, on ? 5 : 4, on ? GOLD : CREAM, a); if (k === 'hold') fb.ring(X, Y, 9, 2, GOLD, a, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (this.t % 1.6) / 1.2)); else if (on) fb.ring(X, Y, 9, 1, CREAM, 0.8 * a); }
       }
-      this.keyTxt.forEach(t => t.setPosition(t.__x, t.__y).setAlpha(a));
-      // 목표 위치 표시: 링 + 위에서 가리키는 삼각형
+      else if (st.icon === 'keys') { const p = Math.floor(this.t * 2.5) % 4; cap(ix + 15, cy - 9.5 | 0, 13, 'W', p === 0); cap(ix, cy + 1 | 0, 13, 'A', p === 1); cap(ix + 15, cy + 1 | 0, 13, 'S', p === 2); cap(ix + 30, cy + 1 | 0, 13, 'D', p === 3); }
+      else if (st.icon === 'space') cap(ix, cy - 4 | 0, 42, 'SPACE', blink);
+      else {
+        const mx = Math.round(ix), my = Math.round(cy - 8), on = st.icon === 'click' ? blink : st.icon === 'mash' ? Math.sin(this.t * 30) > 0 : st.icon !== 'aim';
+        fb.rect(mx + 1, my, 10, 16, CREAM, a).rect(mx, my + 2, 12, 12, CREAM, a).rect(mx + 1, my + 1, 5, 6, on ? 0xff5a48 : 0xb8aeb4, a).rect(mx, my + 2, 1, 5, on ? 0xff5a48 : 0xb8aeb4, a).rect(mx + 6, my, 1, 7, 0x6a5a6a, a).rect(mx, my + 7, 12, 1, 0x6a5a6a, a);
+        if (st.icon === 'hold') fb.rect(mx - 1, my + 17, 14, 2, 0x3a2c40, a).rect(mx - 1, my + 17, 14 * Math.min(1, (this.t % 1.6) / 1.2), 2, GOLD, a);
+        if (st.icon === 'drag') { const d = Math.floor((this.t * 12) % 8); for (let i = 0; i < 4; i++) fb.rect(mx + 15 + d + i, my + 4 + i, 1, 8 - i * 2, GOLD, a); }
+        if (st.icon === 'aim') fb.ring(mx + 6, my + 8, 9 + Math.sin(this.t * 4), 1, GOLD, a);
+      }
       const tg = st.target;
-      if (tg) {
-        const r = (tg.r || 26) + Math.sin(this.t * 5) * 4, by = Math.sin(this.t * 6) * 5;
-        g.lineStyle(3, 0xffd28a, 0.9).strokeCircle(tg.x, tg.y, r);
-        g.lineStyle(1.5, 0xffffff, 0.6).strokeCircle(tg.x, tg.y, r + 6);
-        g.fillStyle(0xffd28a, 1).fillTriangle(tg.x - 9, tg.y - r - 22 + by, tg.x + 9, tg.y - r - 22 + by, tg.x, tg.y - r - 10 + by);
-      }
+      if (tg) { const r = ((tg.r || 26) + Math.sin(this.t * 5) * 4) / 2, X = tg.x / 2, Y = tg.y / 2, by = Math.round(Math.sin(this.t * 6) * 2); for (let i = 0; i < 4; i++) { const q = this.t * 0.8 + i * Math.PI / 2; fb.ring(X, Y, r + 1, 2, GOLD, 0.95, q, q + 0.95); } for (let i = 0; i < 5; i++) fb.rect(X - 4 + i, Y - r - 12 + i + by, 9 - i * 2, 1, GOLD); }
     }
-  }
-  ME.Coach = Coach;
+  };
 })();

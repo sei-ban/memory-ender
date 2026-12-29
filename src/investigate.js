@@ -8,12 +8,12 @@
   // 방 구조: 벽 두께 30, 가구는 충돌 사각형
   const WALL = 30;
   const FURNITURE = [
-    { id: 'tv', x: 400, y: 30, w: 160, h: 26, color: 0x1a2028 },      // TV (위쪽 벽)
-    { id: 'sofa', x: 380, y: 300, w: 200, h: 56, color: 0x3a4a5c },   // TV를 향한 소파
-    { id: 'table', x: 430, y: 200, w: 100, h: 40, color: 0x2c3846 },  // 낮은 탁자
-    { id: 'shelf', x: 760, y: 30, w: 170, h: 40, color: 0x2a3340 },   // 선반 (영화 단서 자리)
-    { id: 'bed', x: 760, y: 360, w: 170, h: 150, color: 0x33404f },   // 침대
-    { id: 'desk', x: 30, y: 380, w: 110, h: 130, color: 0x2c3846 },   // 책상 ('왜' 단서 자리)
+    { id: 'tv', x: 400, y: 30, w: 160, h: 26 },      // TV (위쪽 벽)
+    { id: 'sofa', x: 380, y: 300, w: 200, h: 56 },   // TV를 향한 소파
+    { id: 'table', x: 430, y: 200, w: 100, h: 40 },  // 낮은 탁자
+    { id: 'shelf', x: 760, y: 30, w: 170, h: 40 },   // 선반 (영화 단서 자리)
+    { id: 'bed', x: 760, y: 360, w: 170, h: 150 },   // 침대
+    { id: 'desk', x: 30, y: 380, w: 110, h: 130 },   // 책상 ('왜' 단서 자리)
   ];
 
   class InvestigateScene extends Phaser.Scene {
@@ -22,28 +22,21 @@
     create() {
       ME.sfx.bgmStart('investigate');
       this.events.once('shutdown', () => ME.sfx.bgmStop());
-      this.cameras.main.setBackgroundColor('#0e131b');
-      this.room = this.add.graphics(); this.drawRoom();
-      this.gDyn = this.add.graphics();
-      this.gFx = this.add.graphics().setDepth(6);
-      this.gHud = this.add.graphics().setDepth(10);
-      this.gUi = this.add.graphics().setDepth(20);
-      this.gCursor = this.add.graphics().setDepth(50);
-      const font = { fontFamily: '"Malgun Gothic","Apple SD Gothic Neo",sans-serif' };
-      this.font = font;
-      this.txtObj = this.add.text(24, 18, '', { ...font, fontSize: '14px', color: '#cfe7f5' }).setDepth(11);
-      this.txtCount = this.add.text(W - 24, 18, '', { ...font, fontSize: '14px', color: '#cfe7f5' }).setOrigin(1, 0).setDepth(11);
-      this.txtSignal = this.add.text(24, H - 46, '신호', { ...font, fontSize: '12px', color: '#9fb3c8' }).setDepth(11);
-      this.txtHint = this.add.text(W / 2, H - 40, '', { ...font, fontSize: '14px', color: '#e6edf5' }).setOrigin(0.5).setDepth(11);
+      this.stage = new ME.Stage(this); this.lights = new ME.Lights(); this.panel = null; this.walk = false;
+      this.txtObj = ME.text(this, 36, 15, '', 'body', '#e4f4ff').setDepth(11);
+      this.txtCount = ME.text(this, W - 36, 15, '', 'body', '#e4f4ff').setOrigin(1, 0).setDepth(11);
+      this.txtSignal = ME.text(this, 34, H - 48, '신호', 'small', '#cfe7f5').setDepth(11);
+      this.txtHint = ME.text(this, W / 2, H - 40, '', 'body', '#ffffff').setOrigin(0.5).setStroke('#0a0612', 6).setDepth(11);
       this.uiTexts = [];
 
       this.clues = ME.CLUES.map(c => ({ ...c, prog: 0, found: false }));
       this.player = { x: I.startX || 480, y: I.startY || 470 };
       this.mouse = { x: W / 2, y: H / 2, down: false, clicked: false };
-      this.input.on('pointermove', p => { this.mouse.x = p.x; this.mouse.y = p.y; });
-      this.input.on('pointerdown', p => { this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.down = true; this.mouse.clicked = true; });
-      this.input.on('pointerup', () => { this.mouse.down = false; });
-      this.input.on('gameout', () => { this.mouse.down = false; });
+      const at = (p) => { this.mouse.x = p.x / ME.Z; this.mouse.y = p.y / ME.Z; };
+      this.input.on('pointermove', p => { if (!this.pad.move(p)) at(p); });
+      this.input.on('pointerdown', p => { if (this.pad.down(p)) return; at(p); this.mouse.down = true; this.mouse.clicked = true; });
+      this.input.on('pointerup', p => { if (!this.pad.up(p)) this.mouse.down = false; });
+      this.input.on('gameout', () => { if (!ME.TOUCH) this.mouse.down = false; });
       this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
       this.input.setDefaultCursor('none');
 
@@ -54,127 +47,30 @@
       this.openPanel(T.intro, null);
       this.coach = new ME.Coach(this, 82);
       this.tut = { stage: 0, moved: 0, lastX: this.player.x, lastY: this.player.y, aimT: 0 };
-      this.txtHint.setPosition(W / 2, H - 40);
-      ME.applyLook(this);
+      this.cursor = new ME.Cursor(this); this.aim = -Math.PI / 2;
+      this.pad = new ME.Pad(this, { sticks: true, active: () => this.phase === 'explore' || this.phase === 'open' });
       this.cameras.main.fadeIn(500, 0, 0, 0);
-    }
-
-    // ---------- 방 ----------
-    drawRoom() {
-      const g = this.room, hs = ME.hash;
-      // 바닥: 가로 나무판
-      g.fillStyle(0x2a1f1a, 1).fillRect(0, 0, W, H);
-      for (let y = WALL, r = 0; y < H - WALL; y += 20, r++) {
-        const tone = [0x3a2a20, 0x35261d, 0x3e2d22][r % 3];
-        g.fillStyle(tone, 1).fillRect(WALL, y, W - WALL * 2, 18);
-        g.fillStyle(0x1e1612, 1).fillRect(WALL, y + 18, W - WALL * 2, 2);
-        let x = WALL + Math.floor(hs(r * 3.1) * 120);
-        while (x < W - WALL) { g.fillStyle(0x1e1612, 1).fillRect(x, y, 2, 18); x += 120 + Math.floor(hs(x + r) * 80); }
-        g.fillStyle(0x4a372a, 0.6).fillRect(WALL, y, W - WALL * 2, 1);
-      }
-      // 러그 (소파와 탁자 아래)
-      g.fillStyle(0x3a2433, 1).fillRect(350, 170, 260, 200);
-      g.fillStyle(0x5a3448, 1).fillRect(358, 178, 244, 184);
-      g.lineStyle(2, 0x8a5a6a, 0.8).strokeRect(370, 190, 220, 160);
-      // 벽: 두께 + 안쪽 걸레받이 선
-      g.fillStyle(0x12161f, 1).fillRect(0, 0, W, WALL).fillRect(0, H - WALL, W, WALL).fillRect(0, 0, WALL, H).fillRect(W - WALL, 0, WALL, H);
-      g.fillStyle(0x232a38, 1).fillRect(WALL, WALL - 4, W - WALL * 2, 4).fillRect(WALL, H - WALL, W - WALL * 2, 3)
-        .fillRect(WALL - 4, WALL, 4, H - WALL * 2).fillRect(W - WALL, WALL, 3, H - WALL * 2);
-      // 창문 (왼쪽 벽) + 밖의 네온
-      g.fillStyle(0x0a1a2a, 1).fillRect(4, 140, WALL - 8, 120);
-      g.fillStyle(0xff4fa3, 0.8).fillRect(8, 150, 4, 40); g.fillStyle(0x3fd2ff, 0.8).fillRect(14, 200, 4, 50);
-      g.fillStyle(0x2c3446, 1).fillRect(4, 198, WALL - 8, 3);
-      g.fillStyle(0xff4fa3, 0.10).fillTriangle(WALL, 140, WALL, 260, 240, 310);
-      g.fillStyle(0x3fd2ff, 0.08).fillTriangle(WALL, 150, WALL, 250, 220, 110);
-      // 가구 공용: 윗면 + 앞면(아래쪽 두께)
-      const box = (x, y, w, h, top, front, d = 8) => {
-        g.fillStyle(0x000000, 0.35).fillRect(x + 4, y + 6, w, h);           // 그림자
-        g.fillStyle(front, 1).fillRect(x, y + h - d, w, d);
-        g.fillStyle(top, 1).fillRect(x, y, w, h - d);
-        g.fillStyle(0xffffff, 0.08).fillRect(x, y, w, 2);
-      };
-      // TV장 + TV
-      box(390, 30, 180, 34, 0x3a2a20, 0x241a14, 8);
-      g.fillStyle(0x0c0f14, 1).fillRect(400, 30, 160, 26);
-      // 선반 (영화 상자들)
-      box(760, 30, 170, 40, 0x4a3628, 0x2e2018, 10);
-      for (let i = 0, x = 768; x < 920; i++) { const w = 6 + Math.floor(hs(i) * 6); g.fillStyle([0x8a3a3a, 0x3a5a8a, 0xc9a24a, 0x4a7a5a, 0xd8d0c0][i % 5], 1).fillRect(x, 34, w, 22); x += w + 2; }
-      // 탁자 (리모컨, 컵 두 개)
-      box(430, 200, 100, 40, 0x6a4a32, 0x3e2a1c, 6);
-      g.fillStyle(0x1a1a1a, 1).fillRect(450, 210, 18, 6);
-      g.fillStyle(0xd8d0c0, 1).fillCircle(495, 214, 5).fillCircle(512, 220, 5);
-      g.fillStyle(0x6a3a2a, 1).fillCircle(495, 214, 3).fillCircle(512, 220, 3);
-      // 소파 (TV를 향함, 등받이는 아래쪽)
-      box(380, 300, 200, 56, 0x4a5a78, 0x2c3650, 6);
-      g.fillStyle(0x3a4862, 1).fillRect(380, 300, 16, 50).fillRect(564, 300, 16, 50);   // 팔걸이
-      g.fillStyle(0x2c3650, 1).fillRect(380, 338, 200, 14);                              // 등받이
-      g.fillStyle(0x5a6a88, 1).fillRect(400, 306, 78, 30).fillRect(482, 306, 78, 30);    // 방석
-      g.fillStyle(0x3a4862, 1).fillRect(479, 306, 3, 30);
-      // 침대 (이불 주름, 베개)
-      box(760, 360, 170, 150, 0x5a4636, 0x3a2a20, 8);
-      g.fillStyle(0xd8d0c4, 1).fillRect(768, 368, 154, 132);
-      g.fillStyle(0x6a7a9a, 1).fillRect(768, 420, 154, 80);
-      g.fillStyle(0x56668a, 1); for (let i = 0; i < 4; i++) g.fillRect(768, 432 + i * 16, 154, 2);
-      g.fillStyle(0xf0ebe2, 1).fillRect(776, 376, 60, 30).fillRect(850, 376, 60, 30);
-      g.fillStyle(0xc9c0b2, 1).fillRect(776, 402, 60, 4).fillRect(850, 402, 60, 4);
-      // 책상 (스탠드, 서류 더미)
-      box(30, 380, 110, 130, 0x5a4030, 0x3a2a1e, 8);
-      g.fillStyle(0x2a2a30, 1).fillCircle(112, 400, 9); g.fillStyle(0xffd28a, 1).fillCircle(112, 400, 4);
-      g.fillStyle(0xc8c2b4, 1).fillRect(46, 470, 26, 18).fillRect(50, 466, 26, 18);
-      g.fillStyle(0x2a1e16, 1).fillRect(140, 430, 22, 40);                                   // 의자
-      // 화분 두 개
-      [[60, 60], [700, 470]].forEach(([x, y]) => { g.fillStyle(0x5a3a2a, 1).fillRect(x - 9, y - 9, 18, 18); g.fillStyle(0x3a6a4a, 1).fillCircle(x - 4, y - 4, 9).fillCircle(x + 5, y - 2, 8).fillCircle(x, y + 4, 8); g.fillStyle(0x5a8a5a, 1).fillCircle(x - 2, y - 5, 4); });
-      // 문 (아래쪽 벽)
-      g.fillStyle(0x4a3628, 1).fillRect(450, H - WALL, 60, WALL);
-      g.fillStyle(0xc9a24a, 1).fillRect(500, H - WALL + 12, 4, 4);
-
-      // 어둠 레이어: 빛이 닿는 곳만 지운다
-      if (!this.textures.exists('inv-light')) {
-        const t = this.textures.createCanvas('inv-light', 256, 256), c = t.getContext();
-        const gr = c.createRadialGradient(128, 128, 0, 128, 128, 128);
-        gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        c.fillStyle = gr; c.fillRect(0, 0, 256, 256); t.refresh();
-      }
-    }
-
-    drawDark() {
-      if (!this.dark) this.dark = this.add.renderTexture(0, 0, W, H).setOrigin(0).setDepth(5);
-      const d = this.dark, p = this.player;
-      d.clear().fill(0x04060c, 0.8);
-      const L = (x, y, r) => { const img = this.make.image({ x, y, key: 'inv-light', add: false }).setScale(r / 128); d.erase(img); img.destroy(); };
-      L(p.x, p.y, 170 + Math.sin(this.t * 3) * 6);          // 조등
-      L(480, 90, 190 + Math.random() * 14);                 // TV 불빛 (깜빡임)
-      L(60, 200, 170);                                      // 창문 네온
-      L(112, 400, 90);                                      // 책상 스탠드
-      const aim = Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x);
-      if (this.mouse.down) L(p.x + Math.cos(aim) * 120, p.y + Math.sin(aim) * 120, 120);
     }
 
     // ---------- 패널(카드) ----------
     openPanel(text, title, choices) {
       this.closePanel();
-      this.gUi.fillStyle(0x0b0f15, 0.82).fillRect(0, 0, W, H);
-      const bw = choices ? 720 : 560, bh = choices ? 440 : 220, bx = (W - bw) / 2, by = (H - bh) / 2;
-      this.gUi.fillStyle(0x1e2835, 1).fillRect(bx, by, bw, bh);
-      this.gUi.lineStyle(2, 0x78e6ff, 0.8).strokeRect(bx, by, bw, bh);
-      const f = this.font;
+      const bw = choices ? 720 : 600, bh = choices ? 420 : 228, bx = (W - bw) / 2, by = (H - bh) / 2;
+      this.panel = { bx, by, bw, bh, t: 0 };
+      const add = (...a) => { const t = ME.text(this, ...a).setDepth(21); this.uiTexts.push(t); return t; };
       let y = by + 26;
-      if (title) { this.uiTexts.push(this.add.text(W / 2, y, title, { ...f, fontSize: '20px', fontStyle: 'bold', color: '#bff3ff' }).setOrigin(0.5, 0).setDepth(21)); y += 44; }
-      this.uiTexts.push(this.add.text(W / 2, y, text, { ...f, fontSize: choices ? '14px' : '15px', color: '#e6edf5', align: choices ? 'left' : 'center', lineSpacing: 4, wordWrap: { width: bw - 60 } }).setOrigin(0.5, 0).setDepth(21));
+      if (title) { add(W / 2, y, title, 'head', '#bff3ff').setOrigin(0.5, 0); y += 42; }
+      add(W / 2, y, text, 'body', '#f0f4fa', { align: choices ? 'left' : 'center', lineSpacing: 8, wordWrap: { width: bw - 60 } }).setOrigin(0.5, 0);
       this.choiceRects = [];
       if (choices) {
         choices.forEach((c, i) => {
-          const cw = 300, ch = 46, cx = bx + (bw - cw * 2 - 30) / 2 + (i % 2) * (cw + 30), cy = by + bh - 128 + Math.floor(i / 2) * 58;
-          this.gUi.fillStyle(0x2a3646, 1).fillRect(cx, cy, cw, ch);
-          this.gUi.lineStyle(1, 0x5d6f85, 1).strokeRect(cx, cy, cw, ch);
-          this.uiTexts.push(this.add.text(cx + cw / 2, cy + ch / 2, c, { ...f, fontSize: '16px', color: '#e6edf5' }).setOrigin(0.5).setDepth(21));
+          const cw = 310, ch = 46, cx = bx + (bw - cw * 2 - 20) / 2 + (i % 2) * (cw + 20), cy = by + bh - 126 + Math.floor(i / 2) * 56;
+          add(cx + cw / 2, cy + ch / 2, c, 'body', '#ffffff').setOrigin(0.5);
           this.choiceRects.push({ x: cx, y: cy, w: cw, h: ch, i });
         });
-      } else {
-        this.uiTexts.push(this.add.text(W / 2, by + bh - 28, '클릭해서 계속', { ...f, fontSize: '12px', color: '#7f93a8' }).setOrigin(0.5).setDepth(21));
-      }
+      } else add(W / 2, by + bh - 24, '클릭해서 계속', 'small', '#8fb4c8').setOrigin(0.5);
     }
-    closePanel() { this.gUi.clear(); this.uiTexts.forEach(t => t.destroy()); this.uiTexts = []; this.choiceRects = null; }
+    closePanel() { this.panel = null; this.uiTexts.forEach(t => t.destroy()); this.uiTexts = []; this.choiceRects = null; }
 
     // ---------- 이동·충돌 ----------
     blocked(x, y) {
@@ -186,11 +82,20 @@
       const k = this.keys;
       let vx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
       let vy = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
-      const len = Math.hypot(vx, vy) || 1;
-      vx = vx / len * I.moveSpeed * dt; vy = vy / len * I.moveSpeed * dt;
-      const p = this.player;
+      const len = Math.hypot(vx, vy) || 1, s = this.pad.vec('L');
+      vx /= len; vy /= len; if (s) { vx = s.x * s.m; vy = s.y * s.m; }
+      vx *= I.moveSpeed * dt; vy *= I.moveSpeed * dt;
+      const p = this.player; this.walk = !!(vx || vy);
       if (!this.blocked(p.x + vx, p.y)) p.x += vx;
       if (!this.blocked(p.x, p.y + vy)) p.y += vy;
+    }
+
+    // 터치: 오른쪽을 민 방향으로 조등을 겨눈다. 손을 떼고 걸으면 걷는 쪽을 비춘다
+    touchAim() {
+      this.pad.tick(); if (!this.pad.on()) return;
+      const r = this.pad.vec('R'), l = this.pad.vec('L'), p = this.player, m = this.mouse;
+      if (r && r.m) this.aim = Math.atan2(r.y, r.x); else if (!r && l && l.m) this.aim = Math.atan2(l.y, l.x);
+      m.x = p.x + Math.cos(this.aim) * 130; m.y = p.y + Math.sin(this.aim) * 130; m.down = !!r;
     }
 
     // ---------- 전파 탐색 ----------
@@ -238,7 +143,7 @@
     // ---------- 메인 루프 ----------
     update(time, deltaMs) {
       const dt = Math.min(0.05, deltaMs / 1000), m = this.mouse;
-      this.t += dt;
+      this.t += dt; this.dt = dt; this.walk = false; this.touchAim();
       if (this.phase === 'intro' || this.phase === 'card' || this.phase === 'wrong') {
         if (m.clicked) {
           ME.sfx.play('ui');
@@ -272,12 +177,12 @@
       }
       m.clicked = false;
       this.updateFx(dt);
-      this.updateCoach(dt);
+      this.updateCoach();
       this.draw();
     }
     // 처음 하는 사람을 위한 단계별 조작 안내 (11/24 피드백: 무엇을 해야 할지 모르겠다)
-    updateCoach(dt) {
-      const tu = this.tut, p = this.player, c = this.coach;
+    updateCoach() {
+      const tu = this.tut, p = this.player, c = this.coach, dt = this.dt;
       tu.moved += Math.hypot(p.x - tu.lastX, p.y - tu.lastY); tu.lastX = p.x; tu.lastY = p.y;
       const found = this.clues.filter(q => q.found).length;
       let step = null;
@@ -292,12 +197,12 @@
         const tv = FURNITURE[0];
         step = { icon: 'hold', text: 'TV 가까이 가서 TV를 겨누고 마우스를 꾹 눌러 출입구를 여세요', target: { x: tv.x + tv.w / 2, y: tv.y + tv.h / 2, r: 60 } };
       }
-      c.set(step); c.update(dt);
+      c.set(step);
     }
     openDeduction() {
       this.phase = 'deduce';
       // 단서마다 핵심 문장을 다시 보여 주고, 장의사의 수칙을 먼저 알려 준다 (11/24 피드백: 처음 하는 사람은 고를 근거가 없다)
-      const list = this.clues.map(c => c.name + ': ' + c.desc.split('\n')[0].replace(/^"/, '')).join('\n') + '\n\n장의사의 수칙: ' + ME.DEDUCTION.wrongHint;
+      const list = this.clues.map(c => c.name + ': ' + c.desc.split('\n')[0].replace(/^["「]/, '')).join('\n') + '\n\n장의사의 수칙: ' + ME.DEDUCTION.wrongHint;
       this.openPanel(list, ME.DEDUCTION.question, ME.DEDUCTION.choices);
     }
     enterTV() {
@@ -328,81 +233,72 @@
       this.pulses = this.pulses.filter(q => q.life > 0);
     }
 
-    // ---------- 그리기 ----------
-    draw() {
-      const g = this.gDyn, fx = this.gFx, h = this.gHud;
-      g.clear(); fx.clear(); h.clear();
-      // TV 노이즈 (기억 범람)
-      const tv = FURNITURE[0];
-      for (let i = 0; i < 6; i++) {
-        const yy = tv.y + 3 + Math.random() * (tv.h - 6);
-        g.lineStyle(2, Math.random() < 0.5 ? 0x78e6ff : 0xffffff, 0.25 + Math.random() * 0.4).lineBetween(tv.x + 6, yy, tv.x + tv.w - 6, yy);
-      }
+    // ---------- 그리기 (도트 화면) ----------
+    drawTv(fb) {
+      const t = this.t, x = 206, y = 1, w = 68, h = 19;
+      for (let j = 0; j < h; j++) fb.rect(x, y + j, w, 1, j < 5 ? 0x5a2a5c : j < 9 ? 0xb04a5e : j < 12 ? 0xf08a58 : j < 14 ? 0xffc278 : 0x3a1636);
+      fb.ell(x + 18, y + 11, 4, 4, 0xfff0c4); fb.rect(x, y + 14, w, 5, 0x3a1636); for (let i = 0; i < 22; i++) { const xx = ((i * 7 - t * 26) % w + w) % w; fb.rect(x + xx, y + 12 + (i % 3), 1, 5, i % 2 ? 0x94425a : 0x5a2444); }
+      const kx = x + 42 + Math.round(Math.sin(t * 0.9) * 5), ky = y + 12 - (Math.sin(t * 11) > 0 ? 1 : 0); fb.rect(kx - 3, ky, 7, 3, 0x3a1a20).rect(kx + 3, ky - 2, 2, 3, 0x3a1a20).rect(kx - 1, ky - 5, 3, 5, 0xe9c46a).rect(kx - 5, ky - 1, 2, 1, 0xffd28a).line(kx + 2, ky - 2, kx + 7, ky - 6, 0xfff1c9); fb.rect(kx - 3 + (Math.sin(t * 11) > 0 ? 0 : 1), ky + 3, 1, 3, 0x3a1a20).rect(kx + 3, ky + 3, 1, 3, 0x3a1a20);
+      // 기억 범람: 화면이 찢기고 새어 나온다
+      for (let i = 0; i < 4; i++) if (Math.random() < 0.5) fb.rect(x, y + Math.random() * h, w, 1, Math.random() < 0.5 ? 0x78e6ff : 0xffffff, 0.3 + Math.random() * 0.4);
       if (this.phase === 'open' || this.phase === 'leaving') {
-        g.lineStyle(3, 0x78e6ff, 0.5 + Math.sin(this.t * 8) * 0.4).strokeRect(tv.x - 4, tv.y - 4, tv.w + 8, tv.h + 8);
-        if (this.tvProg > 0) g.fillStyle(0xffffff, this.tvProg * 0.8).fillRect(tv.x, tv.y, tv.w, tv.h);
+        fb.rect(x, y, w, h, 0xffffff, this.tvProg * 0.9); fb.box(x - 2, y - 2, w + 4, h + 4, 0x78e6ff, 0.6 + Math.sin(this.t * 8) * 0.4);
+        fb.glow(240, 12, 60 + this.tvProg * 70, 0x78e6ff, 0.35 + this.tvProg * 0.5, 6);
       }
-      // 소파의 연인 (옆모습, 머리가 전파에 감싸임)
-      const lover = this.clues[0];
-      g.fillStyle(0x6a5a7a, 1).fillRoundedRect(lover.x - 15, lover.y - 6, 30, 22, 6);   // 어깨 (가디건)
-      g.fillStyle(0x3a2a24, 1).fillCircle(lover.x, lover.y - 8, 10);                    // 머리카락
-      g.fillStyle(0x4a3a30, 1).fillCircle(lover.x - 3, lover.y - 11, 4);
-      g.lineStyle(2, 0x78e6ff, 0.6 + Math.sin(this.t * 10) * 0.3).strokeCircle(lover.x, lover.y - 8, 14 + Math.sin(this.t * 6) * 2);
-      for (const s of this.sparks) g.fillStyle(0xbff3ff, s.life * 3).fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
-      // 단서 ② TV는 TV 자체가 단서 / 단서 ③ 책상 위 안내문(종이)
-      for (const c of this.clues) {
-        if (c.id === 'why') {
-          g.fillStyle(c.found ? 0xdff6ff : 0xc8ced6, 0.95).fillRect(c.x - 11, c.y - 8, 22, 16);
-          g.lineStyle(1, 0x8090a0, 1).strokeRect(c.x - 11, c.y - 8, 22, 16);
-          g.lineStyle(1, 0x8090a0, 0.8).lineBetween(c.x - 7, c.y - 3, c.x + 7, c.y - 3).lineBetween(c.x - 7, c.y + 1, c.x + 5, c.y + 1);
-          g.fillStyle(0xb04040, 0.9).fillCircle(c.x + 6, c.y + 4, 2.5); // 관인
-        }
-      }
-      // 판독 진행 링, 찾은 단서 표시
-      for (const c of this.clues) {
-        if (c.prog > 0 && !c.found) fx.lineStyle(3, 0x78e6ff, 0.9).beginPath().arc(c.x, c.y, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c.prog).strokePath();
-      }
-      // 막힘 방지 힌트: 오래 못 찾으면 가장 가까운 단서가 희미하게 반짝임
-      const showHint = this.phase === 'explore' && this.sinceFound > I.hintDelay;
+    }
+    draw() {
+      const fb = this.stage.fb, p = this.player, t = this.t, lover = this.clues[0], lx = lover.x / 2, ly = lover.y / 2 - 16;
+      const aim = Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x), px = p.x / 2, py = p.y / 2, scanning = this.mouse.down && (this.phase === 'explore' || this.phase === 'open');
+      fb.copy(ME.drawRoomBase());
+      // 단서 3: 책상 위 장례 집행 안내문
+      const why = this.clues.find(c => c.id === 'why'), wx = why.x / 2, wy = why.y / 2;
+      fb.poly([[wx - 6, wy - 7], [wx + 6, wy - 6], [wx + 5, wy + 8], [wx - 7, wy + 7]], why.found ? 0xdff6ff : 0xf8f2e6); for (let i = 0; i < 4; i++) fb.rect(wx - 4, wy - 4 + i * 2, 8 - (i % 2) * 2, 1, 0x9a92a0); fb.ell(wx + 2.5, wy + 5, 2, 2, 0xd04040);
+      let lamp;
+      const me = () => { lamp = ME.drawUndertakerTop(fb, p.x, p.y, aim, this.walk, t); };
+      const front = p.y > 328; if (!front) me();
+      ME.drawSofa(fb); ME.drawLoverBack(fb, lx, ly + 1, t); ME.drawSofa(fb, true);
+      if (front) me();
+      // 조명: 푸른 밤, TV, 창밖 네온, 책상 스탠드, 조등
+      const tvF = 0.9 + Math.sin(t * 9) * 0.08 + Math.sin(t * 21) * 0.07, L = this.lights, beat = Math.sin(t * 6.5) > -0.96 ? 1 : 0.5;
+      L.clear(0.15, 0.14, 0.27).point(240, 34, 150, 0xffa088, 0.95 * tvF).point(240, 90, 110, 0xff90a0, 0.35 * tvF)
+        .point(4, 82, 130, 0xff4fa3, 0.85 * beat).point(4, 118, 130, 0x3fb0ff, 0.85).point(57, 202, 74, 0xffb860, 1.2)
+        .point(lamp.x, lamp.y, 86, 0x9ae4ff, 0.95).point(lamp.x, lamp.y, scanning ? 150 : 118, 0x8adfff, scanning ? 1.15 : 0.5, aim, I.scanAngle);
+      if (this.phase === 'open') L.point(240, 20, 130, 0x78e6ff, 0.6 + this.tvProg);
+      L.apply(fb); this.drawTv(fb);
+      fb.glow(240, 12, 62, 0xff8a70, 0.22 * tvF, 5); fb.glow(57, 196, 26, 0xffb050, 0.32, 5); fb.glow(5, 82, 34, 0xff4fa3, 0.3 * beat, 5); fb.glow(9, 116, 34, 0x3fd2ff, 0.3, 5);
+      fb.glow(lamp.x, lamp.y, 24, 0x6ad8ff, 0.6, 5); fb.rect(lamp.x - 1, lamp.y - 2, 3, 5, 0xffffff);
+      for (let i = 0; i < 24; i++) { const x = (ME.hash(i) * ME.PW + t * 4 * (0.4 + ME.hash(i + 3))) % ME.PW, y = 26 + ME.hash(i + 8) * 220 + Math.sin(t * 0.8 + i) * 5; if (Math.hypot(x - lamp.x, y - lamp.y) < 62) fb.px(x, y, 0xc8f4ff, 0.5); }
+      // 연인의 머리에서 새는 전파
+      for (const s of this.sparks) fb.px(lx + (s.x - lover.x) / 2, ly + (s.y - lover.y) / 2, 0xbff3ff, s.life * 3);
+      const lr = 11 + Math.sin(t * 6) * 1.2; for (let i = 0; i < 3; i++) { const q = t * 2 + i * 2.09; fb.ring(lx, ly, lr, 1.2, 0x78e6ff, 0.75, q, q + 0.9); }
+      // 판독 고리: 전파가 닿아 채워지는 만큼
+      for (const c of this.clues) if (c.prog > 0 && !c.found) { const cy = c.id === 'lover' ? ly : c.y / 2, S = -Math.PI / 2; fb.ring(c.x / 2, cy, 15, 3, 0x0a0612, 0.6); fb.ring(c.x / 2, cy, 15, 2, 0x9ceeff, 1, S, S + Math.PI * 2 * c.prog); }
+      if (this.tvProg > 0 && this.phase === 'open') { fb.rect(203, 27, 74, 3, 0x0a0612).rect(203, 27, 74 * this.tvProg, 3, 0x9ceeff); }
+      // 막힘 방지 힌트: 오래 못 찾으면 가장 가까운 단서가 희미하게 반짝이고, 독백이 그 단서를 가리킨다
       let left = null;
-      if (showHint) {
-        const p = this.player;
+      if (this.phase === 'explore' && this.sinceFound > I.hintDelay) {
         left = this.clues.filter(c => !c.found).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-        if (left) fx.lineStyle(2, 0xffffff, 0.25 + Math.sin(this.t * 4) * 0.2).strokeCircle(left.x, left.y, 30 + Math.sin(this.t * 4) * 4);
+        if (left) fb.ring(left.x / 2, left.y / 2, 16 + Math.sin(t * 4) * 2, 1.2, 0xffffff, 0.4 + Math.sin(t * 4) * 0.25);
       }
-      // 독백은 아직 못 찾은 단서 중 가장 가까운 것을 가리킨다 (11/23 피드백)
       this.txtHint.setText(left ? (T.hints[left.id] || '') : '');
-      // 전파
-      for (const w of this.waves) fx.lineStyle(2.5, 0x78e6ff, Math.max(0, w.life / 0.5)).beginPath().arc(w.x, w.y, w.r, w.ang - I.scanAngle, w.ang + I.scanAngle).strokePath();
-      // 신호 펄스 (플레이어 주변)
-      const p = this.player;
-      for (const q of this.pulses) fx.lineStyle(2, 0x78e6ff, q.life * q.s * 1.4).strokeCircle(p.x, p.y, q.r);
-      // 장의사 (탑뷰) + 조등 방향
-      const aim = Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x);
-      g.fillStyle(0x000000, 0.35).fillEllipse(p.x + 3, p.y + 5, 34, 26);
-      g.fillStyle(0x161b26, 1).fillEllipse(p.x, p.y + 2, 30, 24);                       // 코트 어깨
-      g.lineStyle(4, 0x161b26, 1).lineBetween(p.x, p.y, p.x + Math.cos(aim) * 22, p.y + Math.sin(aim) * 22);
-      g.fillStyle(0x0c0f15, 1).fillCircle(p.x, p.y, 13);                                // 갓 챙
-      g.fillStyle(0x1e2430, 1).fillCircle(p.x, p.y, 7);                                 // 갓 머리
-      g.lineStyle(1, 0x7fe6ff, 0.6).strokeCircle(p.x, p.y, 13);
-      const lx = p.x + Math.cos(aim) * 26, ly = p.y + Math.sin(aim) * 26;
-      g.fillStyle(0x7fe6ff, 0.25).fillCircle(lx, ly, 9);
-      g.fillStyle(0xbff6ff, 1).fillRect(lx - 3, ly - 3, 6, 6);
-      this.drawDark();
-      // HUD
-      const found = this.clues.filter(c => c.found).length;
+      for (const w of this.waves) fb.ring(w.x / 2, w.y / 2 - 6, w.r / 2, 1.6, 0x78e6ff, Math.max(0, w.life / 0.5), w.ang - I.scanAngle, w.ang + I.scanAngle);
+      for (const q of this.pulses) fb.ring(px, py - 4, q.r / 2, 1.2, 0x78e6ff, Math.min(1, q.life * q.s * 1.6));
+      fb.grade({ vig: 0.7 });
+      // 정보: 목표, 단서, 신호
+      const found = this.clues.filter(c => c.found).length, playing = this.phase === 'explore' || this.phase === 'open';
       const obj = this.phase === 'open' || this.phase === 'leaving' ? T.objective3 : (found === this.clues.length ? T.objective2 : T.objective1);
-      this.txtObj.setText('목표: ' + obj);
-      this.txtCount.setText('단서 ' + found + ' / ' + this.clues.length);
-      h.fillStyle(0x0b0f15, 0.6).fillRect(16, H - 52, 200, 34);
+      this.txtObj.setText('목표: ' + obj); this.txtCount.setText('단서 ' + found + ' / ' + this.clues.length);
+      ME.frame(fb, 11, 4, this.txtObj.width / 2 + 14, 16, 0x4a7a92); ME.frame(fb, ME.PW - 25 - this.txtCount.width / 2, 4, this.txtCount.width / 2 + 14, 16, 0x4a7a92);
+      ME.frame(fb, 10, ME.PH - 28, 118, 17, 0x4a7a92);
       const s = this.phase === 'explore' && this.tut && this.tut.stage >= 1 ? this.signal() : 0;
-      h.fillStyle(0x2a3646, 1).fillRect(56, H - 42, 150, 12);
-      h.fillStyle(s > 0.6 ? 0xbff3ff : 0x78e6ff, 1).fillRect(56, H - 42, 150 * s, 12);
-      // 커서 (패널 위에도 보이도록 최상단 레이어)
-      const m = this.mouse, cg = this.gCursor; cg.clear();
-      cg.lineStyle(1.5, m.down ? 0xbff3ff : 0x9fb3c8, 1).strokeCircle(m.x, m.y, 9);
-      cg.beginPath().moveTo(m.x - 14, m.y).lineTo(m.x - 5, m.y).moveTo(m.x + 5, m.y).lineTo(m.x + 14, m.y)
-        .moveTo(m.x, m.y - 14).lineTo(m.x, m.y - 5).moveTo(m.x, m.y + 5).lineTo(m.x, m.y + 14).strokePath();
+      for (let i = 0; i < 20; i++) { const on = i < Math.round(s * 20), hh = 3 + Math.floor(i / 3); fb.rect(39 + i * 4, ME.PH - 15 - hh, 3, hh, on ? (i > 14 ? 0xffffff : i > 8 ? 0xaef0ff : 0x5ac0e8) : 0x24344a); }
+      if (this.panel) {
+        const q = this.panel, k = Math.min(1, (q.t += this.dt) / 0.12); fb.rect(0, 0, ME.PW, ME.PH, 0x060812, 0.62 * k); ME.frame(fb, q.bx / 2, q.by / 2 + (1 - k) * 6, q.bw / 2, q.bh / 2, 0x78e6ff); fb.rect(q.bx / 2 + 2, q.by / 2 + 2, q.bw / 2 - 4, q.bh / 2 - 4, 0x16203a, 0.72);
+        (this.choiceRects || []).forEach(r => { const m = this.mouse, on = m.x > r.x && m.x < r.x + r.w && m.y > r.y && m.y < r.y + r.h; fb.rect(r.x / 2, r.y / 2, r.w / 2, r.h / 2, on ? 0x2f6a8c : 0x24304e).box(r.x / 2, r.y / 2, r.w / 2, r.h / 2, on ? 0xbff3ff : 0x4a6a8a).rect(r.x / 2, r.y / 2 + r.h / 2, r.w / 2, 1, 0x060812); });
+      }
+      if (playing) this.coach.draw(fb, this.dt); else { this.coach.set(null); }
+      this.cursor.set(this.mouse.x, this.mouse.y, scanning, !ME.TOUCH || scanning);
+      this.stage.present(this.dt);
     }
   }
   ME.InvestigateScene = InvestigateScene;
