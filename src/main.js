@@ -27,8 +27,6 @@
       ME.text(this, W / 2, 468, '챕터 선택', 'small', '#e8b090').setOrigin(0.5);
       [['1. 추리', 'Investigate'], ['2. 추격', 'Chase'], ['3. 장례', 'Funeral']].forEach(([label, key], i) => button(W / 2 + (i - 1) * 118, 494, 106, label, 'small', () => { ME.sfx.unlock(); ME.sfx.play('ui'); go(key); }));
       ME.text(this, W - 20, H - 16, 'M: 소리 켜기, 끄기    Esc: 타이틀로', 'small', '#c08a88').setOrigin(1, 1);
-      // 포트폴리오 사이트로 돌아가기 (같은 탭에서 열었을 때를 위해)
-      button(96, 32, 160, '포트폴리오 사이트로', 'small', () => { window.location.href = 'https://kim-junhyeon.github.io/'; });
       // 언어 전환: 지금 언어는 밝게 표시된다
       [['한국어', 'ko'], ['日本語', 'ja']].forEach(([label, lang], i) => {
         button(W - 134 + i * 82, 32, 76, label, 'small', () => { if (this.leaving || ME.LANG === lang) return; ME.sfx.unlock(); ME.sfx.play('ui'); ME.setLang(lang); this.scene.restart(); });
