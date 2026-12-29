@@ -26,10 +26,10 @@
       this.room = null;         // { t, look, tv }
       this.dt = 0; this.memAcc = 1;
       this.stage = new ME.Stage(this);
-      const txt = (x, y, kind, color, depth) => ME.text(this, x, y, '', kind, color, { align: 'center', wordWrap: { width: W - 140 }, lineSpacing: 10 }).setOrigin(0.5).setDepth(depth).setAlpha(0);
-      this.memText = txt(W / 2, H - 62, 'body', '#fff6e4', 21).setStroke('#0a0610', 6);
-      this.cineText = txt(W / 2, 96, 'head', '#ffffff', 21).setStroke('#0a0c1c', 8);
-      this.roomText = txt(W / 2, H - 58, 'body', '#eef2fa', 21).setStroke('#08060f', 6);
+      const txt = (x, y, kind, color, depth) => ME.text(this, x, y, '', kind, color, { align: 'center', wordWrap: { width: W - 30 }, lineSpacing: 4 }).setOrigin(0.5).setDepth(depth).setAlpha(0);
+      this.memText = txt(W / 2, H - 62, 'line', '#fff6e4', 21).setStroke('#0a0610', 6);
+      this.cineText = txt(W / 2, 96, 'line', '#ffffff', 21).setStroke('#0a0c1c', 8);
+      this.roomText = txt(W / 2, H - 58, 'line', '#eef2fa', 21).setStroke('#08060f', 6);
       this.memSkip = ME.text(this, W - 24, H - 14, ME.FUNERAL_TEXT.memSkip, 'small', '#b8a8a0').setOrigin(1, 1).setDepth(21).setAlpha(0);
       this.endText = ME.text(this, W / 2, H - 22, ME.FUNERAL_TEXT.end, 'small', '#9fb3c8').setOrigin(0.5).setAlpha(0).setDepth(21);
       this.cursor = new ME.Cursor(this); this.input.setDefaultCursor('none');

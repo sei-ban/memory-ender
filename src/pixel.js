@@ -280,9 +280,9 @@
   ME.Stage = Stage;
 
   // ---------- 글자: 도트 글꼴이 깨지지 않는 크기만 쓴다 ----------
-  // small 12 / body 15 / head 18 / title 24 / logo 48
+  // small 12 / body 15 / line 22.5(이야기 문장) / head 18 / title 24 / logo 48
   const KIND = {
-    small: ['Galmuri11', 12], body: ['Galmuri14', 15], bodyB: ['Galmuri11Bold', 12], head: ['Galmuri11Bold', 18], title: ['Galmuri11Bold', 24], logo: ['Galmuri11Bold', 48],
+    small: ['Galmuri11', 12], body: ['Galmuri14', 15], line: ['Galmuri14', 22.5], bodyB: ['Galmuri11Bold', 12], head: ['Galmuri11Bold', 18], title: ['Galmuri11Bold', 24], logo: ['Galmuri11Bold', 48],
   };
   ME.text = function (scene, x, y, str, kind, color, o) {
     const [f, s] = KIND[kind];
