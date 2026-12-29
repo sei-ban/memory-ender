@@ -1,7 +1,12 @@
 // 메모리 엔더 — 도트(칩튠) 효과음
 // 외부 음원 없이 Web Audio로 직접 합성한다 (타인 저작물 사용 금지 규칙). M = 소리 켜기/끄기
 (function () {
-  let ctx = null, master = null, muted = false;
+  let ctx = null, master = null;
+  // 소리 설정은 다음에 열 때도 유지한다
+  const load = (k, d) => { try { const v = localStorage.getItem('memory-ender-' + k); return v == null ? d : v; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem('memory-ender-' + k, v); } catch (e) { /* 저장이 막힌 곳에서도 조절은 된다 */ } };
+  const GAIN = 0.32;   // 음량 10일 때의 크기
+  let muted = load('muted', '0') === '1', vol = Math.max(0, Math.min(10, Math.round(+load('volume', 10)) || 0));
   let hum = null, bgm = null;
 
   function ac() {
@@ -9,7 +14,7 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
-      master = ctx.createGain(); master.gain.value = 0.32; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = GAIN * vol / 10; master.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
@@ -246,7 +251,9 @@
     unlock: () => ac(),
     play: (name, arg) => { try { S[name] && S[name](arg); } catch (e) { /* 소리는 실패해도 게임은 계속 */ } },
     humOn, humOff, pullOn, pullOff, bgmStart, bgmStop, bgmName: () => bgm && bgm.name,
-    toggleMute: () => { muted = !muted; if (muted) humOff(); return muted; },
+    toggleMute: () => { muted = !muted; save('muted', muted ? '1' : '0'); if (muted) humOff(); return muted; },
+    volume: () => vol,   // 0~10
+    setVolume: (v) => { vol = Math.max(0, Math.min(10, Math.round(v))); save('volume', vol); if (master) master.gain.setTargetAtTime(GAIN * vol / 10, ctx.currentTime, 0.02); },
     isMuted: () => muted,
   };
   window.addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') ME.sfx.toggleMute(); });
