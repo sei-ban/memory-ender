@@ -15,8 +15,9 @@
 ## 만든 사람과 역할
 - 기획·설계·튜닝 결정: 김준현
 - 코드 구현: Claude(AI). 기획서의 규칙과 수치를 바탕으로 AI가 코드를 작성하고, 직접 플레이하며 수치와 조작을 고쳤습니다.
-- 그래픽: 외부 이미지 없이 도형으로 그렸습니다.
+- 그래픽: 외부 이미지 없이 코드로 도트를 찍어 그렸습니다. 480x270 도트 화면에 캐릭터 관절, 조명, 디더링을 직접 계산해 그린 뒤 정수배로 키웁니다. (`src/pixel.js` 그리기 엔진, `src/actors.js` 등장인물, `src/scenery.js` 배경, `src/scenes.js` 기억 장면과 엔딩)
 - 사운드: 외부 음원 없이 브라우저(Web Audio)에서 직접 합성했습니다.
 
 ## 사용한 라이브러리
 - Phaser 3 (MIT License, https://phaser.io)
+- 글꼴 Galmuri (SIL Open Font License 1.1, https://github.com/quiple/galmuri, 전문은 `vendor/fonts/OFL-LICENSE.txt`)

@@ -2,66 +2,49 @@
 // Title → Investigate(추리) → Chase(추격) → Funeral(장례)
 (function () {
   const { W, H } = ME;
-  const font = { fontFamily: '"Malgun Gothic","Apple SD Gothic Neo",sans-serif' };
 
   class TitleScene extends Phaser.Scene {
     constructor() { super('Title'); }
     create() {
-      this.cameras.main.setBackgroundColor('#1a2230');
-      this.leaving = false;
-      // 배경: 추격과 같은 노을 갈대밭, 멀리 망자와 장의사
-      ME.ChaseScene.prototype.makeBackground.call(this);
-      this.add.image(0, 0, 'chase-bg').setOrigin(0);
-      this.hillT = ['ch-hill1', 'ch-hill2', 'ch-hill3'].map(k => this.add.tileSprite(0, 0, W, H, k).setOrigin(0));
-      this.g = this.add.graphics(); this.t = 0;
-      this.add.rectangle(W / 2, H / 2 + 50, W, 230, 0x140a14, 0.35);
-      this.input.setDefaultCursor('default');   // 추격·추리에서 숨긴 커서를 되돌림
-      this.add.text(W / 2, H / 2 - 40, '메모리 엔더', { ...font, fontSize: '40px', fontStyle: 'bold', color: '#fff0cf' }).setOrigin(0.5);
-      this.add.text(W / 2, H - 46, 'M = 소리 켜기 / 끄기', { ...font, fontSize: '11px', color: '#9a7a8a' }).setOrigin(0.5);
-      this.add.text(W / 2, H / 2 + 6, 'Memory Ender', { ...font, fontSize: '16px', color: '#f0c0a0' }).setOrigin(0.5);
+      this.leaving = false; this.t = 0; this.btns = [];
+      this.stage = new ME.Stage(this);
+      this.input.setDefaultCursor('default');   // 추격, 추리에서 숨긴 커서를 되돌림
       const go = (key) => {
         if (this.leaving) return; this.leaving = true;
         this.cameras.main.fadeOut(500, 0, 0, 0);
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(key));
       };
+      const button = (x, y, w, label, kind, fn) => {
+        const b = { x, y, w, h: 32, on: false }; this.btns.push(b);
+        const t = ME.text(this, x, y, label, kind, '#ffe9cf').setOrigin(0.5);
+        this.add.zone(x, y, w, 32).setInteractive({ useHandCursor: true }).on('pointerover', () => { b.on = true; t.setColor('#ffffff'); }).on('pointerout', () => { b.on = false; t.setColor('#ffe9cf'); }).on('pointerdown', fn);
+      };
+      ME.text(this, W / 2, 128, '메모리 엔더', 'logo', '#fff4dc').setOrigin(0.5).setStroke('#3a1030', 12).setShadow(0, 6, '#1a0820', 0, true, true);
+      ME.text(this, W / 2, 174, 'MEMORY ENDER', 'head', '#ffc89a').setOrigin(0.5).setStroke('#3a1030', 6);
       // 처음부터 시작
-      const start = this.add.text(W / 2, H / 2 + 70, '처음부터 시작', { ...font, fontSize: '16px', color: '#e6edf5', backgroundColor: '#5a2440', padding: { x: 16, y: 7 } })
-        .setOrigin(0.5).setInteractive({ useHandCursor: true });
-      start.on('pointerdown', () => { ME.sfx.unlock(); ME.sfx.play('ui'); go('Investigate'); });
-      if (ME.DEV) this.add.text(W / 2, H / 2 + 34, '(개발 빌드)', { ...font, fontSize: '11px', color: '#56677a' }).setOrigin(0.5);
-      // 챕터 선택 — 배포 빌드에서도 표시 (면접관이 원하는 구간을 바로 볼 수 있게, 11/23)
-      {
-      this.add.text(W / 2, H / 2 + 122, '챕터 선택', { ...font, fontSize: '12px', color: '#f0c0a0' }).setOrigin(0.5);
-      [['1. 추리', 'Investigate'], ['2. 추격', 'Chase'], ['3. 장례', 'Funeral']].forEach(([label, key], i) => {
-        const b = this.add.text(W / 2 + (i - 1) * 110, H / 2 + 152, label, { ...font, fontSize: '14px', color: '#f0d8c8', backgroundColor: '#3a1428', padding: { x: 12, y: 5 } })
-          .setOrigin(0.5).setInteractive({ useHandCursor: true });
-        b.on('pointerover', () => b.setColor('#ffffff')).on('pointerout', () => b.setColor('#f0d8c8'));
-        b.on('pointerdown', () => { ME.sfx.unlock(); ME.sfx.play('ui'); go(key); });
-      });
-      this.add.text(W / 2, H - 24, '플레이 중 Esc = 타이틀로', { ...font, fontSize: '11px', color: '#9a7a8a' }).setOrigin(0.5);
-      }
+      button(W / 2, 252, 190, '처음부터 시작', 'body', () => { ME.sfx.unlock(); ME.sfx.play('ui'); go('Investigate'); });
+      // 챕터 선택: 배포 빌드에서도 표시 (면접관이 원하는 구간을 바로 볼 수 있게, 11/23)
+      ME.text(this, W / 2, 468, '챕터 선택', 'small', '#e8b090').setOrigin(0.5);
+      [['1. 추리', 'Investigate'], ['2. 추격', 'Chase'], ['3. 장례', 'Funeral']].forEach(([label, key], i) => button(W / 2 + (i - 1) * 118, 494, 106, label, 'small', () => { ME.sfx.unlock(); ME.sfx.play('ui'); go(key); }));
+      ME.text(this, W - 20, H - 16, 'M: 소리 켜기, 끄기    Esc: 타이틀로', 'small', '#c08a88').setOrigin(1, 1);
       // 포트폴리오 사이트로 돌아가기 (같은 탭에서 열었을 때를 위해)
-      const back = this.add.text(20, 18, '포트폴리오 사이트로', { ...font, fontSize: '13px', color: '#f0d8c8', backgroundColor: '#3a1428', padding: { x: 10, y: 5 } }).setInteractive({ useHandCursor: true });
-      back.on('pointerover', () => back.setColor('#ffffff')).on('pointerout', () => back.setColor('#f0d8c8'));
-      back.on('pointerdown', () => { window.location.href = 'https://kim-junhyeon.github.io/'; });
-      ME.applyLook(this);
+      button(96, 32, 160, '포트폴리오 사이트로', 'small', () => { window.location.href = 'https://kim-junhyeon.github.io/'; });
       this.cameras.main.fadeIn(600, 0, 0, 0);
     }
     update(time, dms) {
-      const dt = dms / 1000; this.t += dt;
-      this.hillT.forEach((h, i) => { h.tilePositionX = this.t * (6 + i * 10); });
-      const g = this.g; g.clear();
-      g.fillStyle(0x2a0f1e, 1).fillRect(0, ME.GROUND, W, H - ME.GROUND);
-      g.fillStyle(0xff9a6a, 0.55).fillRect(0, ME.GROUND, W, 2);
-      for (let x = 0; x < W; x += 12) {
-        const h = 50 + ME.hash(x) * 50, sw = Math.sin(this.t * 1.6 + x * 0.05) * 6;
-        g.lineStyle(2, 0x3a1428, 1).lineBetween(x, ME.GROUND, x + sw, ME.GROUND - h);
-        g.fillStyle(0x3a1428, 1).fillEllipse(x + sw, ME.GROUND - h - 6, 6, 16);
-      }
-      ME.drawKnight(g, 800, ME.GROUND, 1.1, { leg: Math.sin(this.t * 3) * 3 });
-      ME.drawUndertaker(g, 150, ME.GROUND, {});
+      const dt = Math.min(0.05, dms / 1000), fb = this.stage.fb; this.t += dt; const t = this.t;
+      ME.drawSunset(fb, { scroll: 520 + t * 14, t, wind: 1.2 + Math.sin(t * 0.5) * 0.8 });
+      // 갈대밭 끝에 멈춰 선 망자와, 뒤를 밟는 장의사
+      fb.ell(392, GY + 1, 26, 3, 0x12061a, 0.5); fb.ell(86, GY + 1, 10, 2, 0x12061a, 0.5);
+      ME.drawKnight(fb, 784, ME.GROUND, 1.15, { t }); ME.drawUndertaker(fb, 172, ME.GROUND, { t });
+      for (let i = 0; i < 40; i++) { const x = ((ME.hash(i) * 520 + t * (6 + ME.hash(i + 2) * 14)) % 520) - 20, y = 90 + ME.hash(i + 5) * 130 + Math.sin(t + i) * 5; fb.px(x, y, 0xffe6b0, 0.4 + 0.4 * Math.sin(t * 2 + i)); }
+      ME.drawFrontReeds(fb, 520 + t * 14, t, 1.2);
+      fb.grade({ vig: 0.6 });
+      for (const b of this.btns) { const x = (b.x - b.w / 2) / 2, y = (b.y - b.h / 2) / 2; ME.frame(fb, x, y, b.w / 2, b.h / 2, b.on ? 0xffe6b0 : 0xc07a5a); if (b.on) fb.rect(x + 1, y + 1, b.w / 2 - 2, b.h / 2 - 2, 0x8a2f48, 0.8); }
+      this.stage.present(dt);
     }
   }
+  const GY = ME.GROUND / 2;
 
   // 어느 장면에서든 Esc를 누르면 타이틀로 (챕터 선택과 함께 배포 빌드에도 유지)
   // (11/24: Esc를 연달아 누르거나 장면 전환 중에 누르면 화면이 검게 멈추던 문제 → 반복 입력 무시, 0.6초 간격, 전환 중인 장면까지 정리)
@@ -76,13 +59,21 @@
     if (t.sys.isActive()) t.scene.restart(); else g.scene.start('Title');
   });
 
-  window.__meGame = new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: 'game',
-    width: W, height: H,
-    backgroundColor: '#12161d',
-    pixelArt: true,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [TitleScene, ME.InvestigateScene, ME.ChaseScene, ME.FuneralScene],
-  });
+  // 화면이 출력 크기보다 작으면 부드럽게 줄이고, 크면 도트를 또렷하게 키운다
+  const crisp = () => { const c = document.querySelector('#game canvas'); if (c) c.style.imageRendering = c.clientWidth * (window.devicePixelRatio || 1) >= W * ME.Z - 1 ? 'pixelated' : 'auto'; };
+  const boot = () => {
+    window.__meGame = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: 'game',
+      width: W * ME.Z, height: H * ME.Z,
+      backgroundColor: '#0a0610',
+      pixelArt: true, roundPixels: true,
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      scene: [TitleScene, ME.InvestigateScene, ME.ChaseScene, ME.FuneralScene],
+    });
+    window.__meGame.events.once('ready', crisp); window.addEventListener('resize', () => setTimeout(crisp, 50));
+  };
+  // 글꼴을 먼저 받아야 첫 화면부터 도트 글자로 나온다. 늦어지면 기본 글꼴로 시작한다
+  const fonts = ['12px Galmuri11', '15px Galmuri14', '18px Galmuri11Bold'].map(f => document.fonts ? document.fonts.load(f, '가A') : null);
+  Promise.race([Promise.all(fonts), new Promise(r => setTimeout(r, 4000))]).then(boot, boot);
 })();

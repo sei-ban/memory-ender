@@ -6,22 +6,29 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>메모리 엔더 (Memory Ender)</title>
+<link rel="preload" href="vendor/fonts/Galmuri14.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  html, body { margin: 0; height: 100%; background: #0d1016; }
+  @font-face { font-family: Galmuri11; src: url(vendor/fonts/Galmuri11.woff2) format("woff2"); }
+  @font-face { font-family: Galmuri11Bold; src: url(vendor/fonts/Galmuri11-Bold.woff2) format("woff2"); }
+  @font-face { font-family: Galmuri14; src: url(vendor/fonts/Galmuri14.woff2) format("woff2"); }
+  html, body { margin: 0; height: 100%; background: #0a0610; }
   #game { width: 100%; height: 100%; }
-  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  canvas { display: block; }
 </style>
 </head>
 <body>
 <div id="game"></div>
 <script src="vendor/phaser.min.js"></script>
-<script src="src/config.js?v=8"></script>
-<script src="src/sfx.js?v=8"></script>
-<script src="src/look.js?v=8"></script>
-<script src="src/knight.js?v=8"></script>
-<script src="src/investigate.js?v=8"></script>
-<script src="src/chase.js?v=8"></script>
-<script src="src/funeral.js?v=8"></script>
-<script src="src/main.js?v=8"></script>
+<script src="src/config.js?v=9"></script>
+<script src="src/sfx.js?v=9"></script>
+<script src="src/pixel.js?v=9"></script>
+<script src="src/actors.js?v=9"></script>
+<script src="src/scenery.js?v=9"></script>
+<script src="src/scenes.js?v=9"></script>
+<script src="src/look.js?v=9"></script>
+<script src="src/investigate.js?v=9"></script>
+<script src="src/chase.js?v=9"></script>
+<script src="src/funeral.js?v=9"></script>
+<script src="src/main.js?v=9"></script>
 </body>
 </html>
