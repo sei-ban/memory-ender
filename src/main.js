@@ -33,6 +33,8 @@
       [['1. 추리', 'Investigate'], ['2. 추격', 'Chase'], ['3. 장례', 'Funeral']].forEach(([label, key], i) => button(W / 2 + (i - 1) * 118, 494, 106, label, 'small', () => { click(); go(key); }));
       // 설정 버튼에는 두 언어를 함께 적는다 (한국어를 모르는 사람도 언어를 바꿀 수 있게)
       button(W - 84, 32, 128, '설정 / 設定', 'small', () => { click(); this.openSettings(true); });
+      // 포트폴리오 사이트로 돌아가는 버튼은 포트폴리오용 주소에만 둔다. 공개용(play/)에는 없다
+      if (!window.ME_PUBLIC) button(96, 32, 160, '포트폴리오 사이트로', 'small', () => { window.location.href = 'https://kim-junhyeon.github.io/'; });
       if (!ME.TOUCH) text(W - 20, H - 16, 'Esc: 설정', 'small', '#c08a88').setOrigin(1, 1);
 
       // ---------- 설정 창 ----------
