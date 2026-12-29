@@ -285,7 +285,13 @@
     small: ['Galmuri11', 12], body: ['Galmuri14', 15], line: ['Galmuri14', 22.5], bodyB: ['Galmuri11Bold', 12], head: ['Galmuri11Bold', 18], title: ['Galmuri11Bold', 24], logo: ['Galmuri11Bold', 48],
   };
   ME.text = function (scene, x, y, str, kind, color, o) {
-    const [f, s] = KIND[kind];
-    return scene.add.text(x, y, str, Object.assign({ fontFamily: '"' + f + '","Malgun Gothic","Apple SD Gothic Neo",sans-serif', fontSize: s + 'px', color: color || '#ffffff', resolution: ME.Z }, o || {}));
+    let [f, s] = KIND[kind]; o = Object.assign({}, o);
+    const ja = ME.LANG === 'ja';
+    if (ja && f === 'Galmuri11Bold') f = 'Galmuri11';   // 굵은 글꼴에는 한자가 없다
+    const family = '"' + f + '",' + (ja ? '"Yu Gothic","Meiryo","Hiragino Sans"' : '"Malgun Gothic","Apple SD Gothic Neo"') + ',sans-serif';
+    if (ja && o.wordWrap) { const w = o.wordWrap.width; o.wordWrap = { callback: v => ME.wrapJa(v, w, s + 'px ' + family) }; }
+    const t = scene.add.text(x, y, ME.t(str), Object.assign({ fontFamily: family, fontSize: s + 'px', color: color || '#ffffff', resolution: ME.Z }, o));
+    if (ja) { const set = t.setText; t.setText = v => set.call(t, ME.t(v)); }
+    return t;
   };
 })();

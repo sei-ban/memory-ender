@@ -215,7 +215,7 @@
       fb.grade({ sat: l(1, 0.22), mul: [l(1, 0.36), l(1, 0.44), l(1, 0.7)], vig: 0.55 + c * 0.35, white: 0 });
       // 색이 빠진 뒤에도 조등만은 켜져 있다
       const gx = (UX + 39) / 2, gy = (GROUND - 39) / 2; if (diss < 1) { fb.glow(gx, gy, 34, 0x4ac8f0, (0.25 + c * 0.35) * (1 - diss), 5); fb.rect(gx - 2, gy - 3, 5, 7, 0xe8fcff, 1 - diss); }
-      if (this.spiritA > 0) ME.drawSpirit(fb, KX, KY, 0.92, { a: this.spiritA, prog: this.cine ? this.cine.prog : 0, diss, t });
+      if (this.spiritA > 0) ME.drawSpirit(fb, KX, KY - (110 - this.drop * 40) * S, 1, { a: this.spiritA, prog: this.cine ? this.cine.prog : 0, diss, t });
       const sx = KX / 2, sy = (KY - (110 - this.drop * 40) * S) / 2;
       if (this.phase === 'cinema' && this.cine.holding) for (let i = 0; i < 9; i++) { const k = (t * 1.3 + i / 9) % 1, a = Math.atan2(sy - gy, sx - gx); fb.ring(gx + (sx - gx) * k, gy + (sy - gy) * k, 4 + k * 20, 1.8, 0x8feaff, 0.9 * (1 - k), a - 1, a + 1); }
       for (const s of this.sparks) { const z = s.life > 0.4 ? 2 : 1; fb.rect(s.x / 2, s.y / 2, z, z, s.c, Math.min(1, s.life * 2)); }

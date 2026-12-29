@@ -3,6 +3,7 @@
 기억을 지우는 장의사가 장례를 거부한 망자를 쫓는 짧은 웹 게임입니다. 플레이 시간은 약 5분입니다.
 
 - 플레이: https://sei-ban.github.io/memory-ender/
+- 언어: 타이틀 오른쪽 위 버튼으로 한국어와 일본어 전환. 일본어로 바로 열기: https://sei-ban.github.io/memory-ender/?lang=ja (일본어 문구는 `src/lang.js`)
 - 구성: 추리 → 추격 → 장례
 
 ## 조작

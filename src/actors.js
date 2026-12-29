@@ -195,33 +195,55 @@
     fb.glow(X1, Y1, 30, 0x3fb8e0, 0.42 * fl * al, 5); fb.glow(X1, Y1, 13, 0xaaf0ff, 0.4 * fl * al, 4);
   };
 
-  // ---------- 데이터가 된 망자: 갑옷이 없는 한 사람의 빛 ----------
-  // o: { a 나타난 정도, prog 지워진 정도(0~1), diss 흩어짐(0~1), t }
+  // ---------- 데이터가 된 망자: 사람 모습을 잃고 빛만 남은 혼령 ----------
+  // 흰 빛줄기 덩어리(혼령)를 어두운 기운이 감싸고, 그 안에 전기 균열, 퍼지는 전파 고리, 데이터 조각이 튄다
+  // o: { a 나타난 정도, prog 지워진 정도(0~1), diss 흩어짐(0~1), t }, X, Y는 빛 덩어리의 한가운데
+  const SPAL = [0x060a1e, 0x101c42, 0x28508c, 0x5aaede, 0xa8e8fa, 0xe6fbff, 0xffffff];
+  const vn = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), n = ME.noise; return (n(X, Y) * (1 - a) + n(X + 1, Y) * a) * (1 - b) + (n(X, Y + 1) * (1 - a) + n(X + 1, Y + 1) * a) * b; };
   ME.drawSpirit = function (fb, X, Y, k, o) {
-    const x = X / 2, y = Y / 2, t = o.t, pr = o.prog, dis = Math.min(1, pr * 0.42 + o.diss * 0.8 + (1 - o.a));
-    const br = Math.sin(t * 1.4) * 0.8, bow = 1 - Math.max(0, (pr - 0.6) / 0.4);           // 마지막에 고개를 든다
-    fb.glow(x, y - 48 * k, 92 * k, 0x3f9ec8, 0.5 * o.a * (1 - o.diss), 7); fb.glow(x, y - 52 * k, 54 * k, 0xaee9ff, 0.36 * o.a * (1 - o.diss), 6);
-    const draw = (f) => {
-      const p = new ME.Pen(f, x, y, k);
-      p.cap(-5, -44, 6, -6, -3, 4, 0x8fd4ee); p.cap(5, -44, 6, 6, -3, 4, 0xb4e8f8); p.cap(-8, -2, 3, -2, -2, 3, 0x8fd4ee); p.cap(4, -2, 3, 11, -2, 3, 0xb4e8f8);
-      p.cap(0, -48, 10, 0, -76 + br, 11.5, 0xc4eefa); p.cap(3, -50, 7, 3, -76 + br, 8, 0xe8fbff);
-      p.cap(-10, -78 + br, 5, -13, -60, 4.2, 0x9adcf2); p.cap(-13, -60, 4, -11, -44 + br, 3.2, 0x9adcf2);
-      p.cap(10, -78 + br, 5, 14, -61, 4.2, 0xd6f5fd); p.cap(14, -61, 4, 11, -45 + br, 3.2, 0xffffff);
-      p.cap(0, -86 + br, 4.4, 1, -92 + br, 4.4, 0xa8e2f4);
-      const hx = 2 + bow * 2.5, hy = -101 + br + bow * 3;
-      p.ell(hx, hy, 9.5, 10.5, 0xeafcff); p.poly([[hx - 10, hy + 5], [hx - 11, hy - 6], [hx - 5, hy - 13], [hx + 5, hy - 12], [hx + 10, hy - 6], [hx + 8, hy - 4 + bow * 2], [hx + 1, hy - 5 + bow * 2], [hx - 3, hy + 1], [hx - 6, hy + 7]], 0x7cc6e4);
-      p.rect(hx + 3, hy + bow * 1.5, 4, 1.8, 0x3a86aa); p.line(hx - 9, -66, hx - 9, -52, 0x8fd4ee); p.line(1, -78 + br, 1, -46, 0x9adcf2);
-    };
-    const jit = Math.floor(t * 14);
-    const gl = (yy) => { const n = ME.hash(Math.floor(yy / 3) * 7.1 + jit); return n > 0.965 - pr * 0.13 ? (ME.hash(yy + jit) - 0.5) * (14 + pr * 22) : 0; };
-    ME.sprite(fb, draw, { mono: 0xff4fa3, a: 0.35 * o.a * (1 - o.diss), dx: -2, dis, glitch: gl }); ME.sprite(fb, draw, { mono: 0x3fd2ff, a: 0.45 * o.a * (1 - o.diss), dx: 2, dis, glitch: gl });
-    ME.sprite(fb, draw, { rimT: [0xffffff, 1], rimL: [0xffffff, 0.7], rimR: [0xffffff, 0.9], dis, glitch: gl, a: Math.min(1, o.a) });
-    // 위로 떠오르는 데이터 조각: 지워질수록 많아진다
-    const n = Math.floor(20 + pr * 90 + o.diss * 60);
+    const t = o.t, pr = o.prog, live = o.a * (1 - o.diss), dis = Math.max(1 - o.a, o.diss * 1.15), R = Math.random;
+    const cx = Math.round(X / 2 + (R() - 0.5) * (1 + pr * 3)), cy = Math.round(Y / 2 + Math.sin(t * 1.3) * 2 - o.diss * 26);
+    const rx = 43 * k, ry = 56 * k, f12 = Math.floor(t * 12), f8 = Math.floor(t * 8);
+    fb.glow(cx, cy, 120 * k, 0x3f9ec8, 0.42 * live, 7); fb.glow(cx, cy, 78 * k, 0xaee9ff, 0.34 * live, 6);
+    // 껍질 밖으로 튀는 빛 가시
+    for (let i = 0; i < 9; i++) { const h = ME.hash(i * 5.3 + f8); if (h < 0.45) continue; const q = i / 9 * Math.PI * 2 + ME.hash(i + f8) * 0.6, L = 1.05 + h * 0.42; fb.line(cx + Math.cos(q) * rx * 0.94, cy + Math.sin(q) * ry * 0.94, cx + Math.cos(q) * rx * L, cy + Math.sin(q) * ry * L, 0xd8f6ff, live * 0.8); }
+    // 빛줄기: 세로줄마다 길이와 밝기가 따로 떨린다
+    const W2 = Math.ceil(rx), len = [], br = [];
+    for (let i = -W2; i <= W2; i++) { const u = Math.abs(i) / (25 * k), h = ME.hash(i * 3.7 + f12), g = ME.hash(i * 1.9); len.push(u < 1 ? ry * (1 - Math.pow(u, 1.7)) * (0.5 + 0.34 * g + 0.26 * h) : 0); br.push(u < 0.34 ? 0.86 + 0.14 * h : 0.6 + 0.4 * h - u * 0.12); }
+    for (let y = -Math.ceil(ry * 1.25); y <= ry * 1.35; y++) {
+      const gh = ME.hash(Math.floor(y / 3) * 7.1 + f12), gx = gh > 0.955 - pr * 0.16 ? Math.round((ME.hash(y + f12) - 0.5) * (14 + pr * 26)) : 0;
+      for (let x = -W2 - 2; x <= W2 + 2; x++) {
+        let d = Math.sqrt((x / rx) * (x / rx) + (y / ry) * (y / ry));
+        if (d > 1.4) continue;
+        if (dis > 0 && ME.noise(x + 90, y + 90) < dis) continue;
+        const n = vn(x * 0.11 + 40, y * 0.075 + 60 + t * 1.1), low = Math.max(0, y / ry - 0.15);   // 아래쪽은 혼령의 옷자락처럼 찢겨 흐른다
+        d += (n - 0.5) * 0.16 + low * (vn(x * 0.3 + 9, y * 0.05 + 80 - t * 2.2) - 0.42) * 0.95;
+        const by = ME.bayer(x + 200, y + 200); if (d > 0.84 && by < (d - 0.84) / 0.16) continue;
+        const veil = Math.max(0, 1 - Math.abs(d - 0.52) / 0.36), n2 = vn(x * 0.2 + 7, y * 0.16 + 30 - t * 0.7);
+        let v = 0.82 - veil * (0.42 + 0.62 * n2);
+        const i = x + W2, L = len[i]; if (L && Math.abs(y) < L) v = Math.max(v, br[i] - (Math.abs(y) > L * 0.8 ? 0.2 : 0));
+        const z = Math.max(0, Math.min(6, Math.floor(v * 6 + by * 0.95))); fb.px(cx + x + gx, cy + y, SPAL[z], d > 0.84 ? 0.8 : 1);
+      }
+    }
+    // 전기 균열: 어두운 기운 속을 달린다
+    for (let i = 0; i < 7; i++) {
+      const s = Math.floor(t * 9 + i * 0.37) + i * 31, side = i % 2 ? 1 : -1; if (ME.hash(s) < 0.25 - pr * 0.2) continue;
+      let x = cx + side * rx * (0.42 + ME.hash(s + 1) * 0.3), y = cy + (ME.hash(s + 2) - 0.4) * ry * 1.1;
+      for (let j = 0; j < 6; j++) { const x2 = x + (ME.hash(s + j * 3 + 5) - 0.5 + side * 0.12) * 11, y2 = y + (ME.hash(s + j * 5 + 7) - 0.35) * 11; fb.line(x, y + 1, x2, y2 + 1, 0x3fd2ff, live * 0.7); fb.line(x, y, x2, y2, 0xffffff, live); x = x2; y = y2; }
+    }
+    // 전파: 톱니 고리가 안에서 밖으로 퍼진다
+    for (let j = 0; j < 2; j++) {
+      const p = (t * (0.5 + pr * 0.7) + j * 0.5) % 1, r = (5 + p * 36) * k, N = Math.round(20 + p * 36), al = live * Math.min(1, (1 - p) * 2.4);
+      for (let i = 0; i < N; i++) { const q = i / N * Math.PI * 2 + t * 0.4, c = Math.cos(q), s = Math.sin(q); fb.line(cx + c * r, cy + s * r, cx + c * (r + 3), cy + s * (r + 3), i % 2 ? 0x16264e : 0xbff3ff, al); }
+    }
+    // 가로로 스치는 빛과 별빛
+    for (let i = 0; i < 3; i++) { const s = f8 + i * 17, h = ME.hash(s); if (h < 0.4) continue; const x = cx + (ME.hash(s + 1) - 0.5) * rx * 1.3, y = cy + (ME.hash(s + 2) - 0.5) * ry * 1.2, L = 6 + h * 18; fb.rect(x - L, y, L * 2, 1, 0xe6fbff, live * 0.75).rect(x, y - 4, 1, 9, 0xe6fbff, live * 0.75).rect(x - 1, y - 1, 3, 3, 0xffffff, live); }
+    // 데이터 조각: 둘레를 떠돌다 위로 빠져나간다. 지워질수록 많아진다
+    const n = Math.floor(34 + pr * 90 + o.diss * 60);
     for (let i = 0; i < n; i++) {
-      const life = (t * (0.25 + ME.hash(i) * 0.35) + ME.hash(i + 50)) % 1, sx = x + (ME.hash(i + 9) - 0.5) * 34 * k * 1.6 + Math.sin(t * 1.5 + i) * 6 * life, sy = y - ME.hash(i + 77) * 100 * k - life * 90;
-      const c = i % 7 === 0 ? 0xff8fc4 : i % 3 ? 0xbff3ff : 0xffffff, w = i % 5 === 0 ? 3 : i % 2 ? 1 : 2;
-      fb.rect(sx, sy, w, i % 5 === 0 ? 1 : w, c, (1 - life) * o.a * (1 - o.diss * 0.7));
+      const life = (t * (0.2 + ME.hash(i) * 0.3) + ME.hash(i + 50)) % 1, q = ME.hash(i + 9) * Math.PI * 2, rr = 0.55 + ME.hash(i + 21) * 0.55, x = cx + Math.cos(q + t * 0.15) * rx * rr, y = cy + Math.sin(q + t * 0.15) * ry * rr - life * life * (50 + o.diss * 50);
+      const al = Math.min(1, (1 - life) * 1.6) * o.a * (1 - o.diss * 0.7), out = rr > 0.85, c = i % 9 === 0 ? 0xff6fb4 : out ? 0xbff3ff : i % 3 ? 0xffffff : 0x0c1838;
+      if (i % 6 === 0) fb.rect(x - 1, y, 3, 1, c, al).rect(x, y - 1, 1, 3, c, al); else if (i % 5 === 0) fb.rect(x, y, 5, 1, c, al); else fb.rect(x, y, i % 2 ? 1 : 2, i % 2 ? 1 : 2, c, al);
     }
   };
 })();

@@ -192,7 +192,7 @@
     openDeduction() {
       this.phase = 'deduce';
       // 단서마다 핵심 문장을 다시 보여 주고, 장의사의 수칙을 먼저 알려 준다 (11/24 피드백: 처음 하는 사람은 고를 근거가 없다)
-      const list = this.clues.map(c => c.name + ': ' + c.desc.split('\n')[0].replace(/^"/, '')).join('\n') + '\n\n장의사의 수칙: ' + ME.DEDUCTION.wrongHint;
+      const list = this.clues.map(c => c.name + ': ' + c.desc.split('\n')[0].replace(/^["「]/, '')).join('\n') + '\n\n장의사의 수칙: ' + ME.DEDUCTION.wrongHint;
       this.openPanel(list, ME.DEDUCTION.question, ME.DEDUCTION.choices);
     }
     enterTV() {

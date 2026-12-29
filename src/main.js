@@ -29,6 +29,11 @@
       ME.text(this, W - 20, H - 16, 'M: 소리 켜기, 끄기    Esc: 타이틀로', 'small', '#c08a88').setOrigin(1, 1);
       // 포트폴리오 사이트로 돌아가기 (같은 탭에서 열었을 때를 위해)
       button(96, 32, 160, '포트폴리오 사이트로', 'small', () => { window.location.href = 'https://kim-junhyeon.github.io/'; });
+      // 언어 전환: 지금 언어는 밝게 표시된다
+      [['한국어', 'ko'], ['日本語', 'ja']].forEach(([label, lang], i) => {
+        button(W - 134 + i * 82, 32, 76, label, 'small', () => { if (this.leaving || ME.LANG === lang) return; ME.sfx.unlock(); ME.sfx.play('ui'); ME.setLang(lang); this.scene.restart(); });
+        this.btns[this.btns.length - 1].sel = ME.LANG === lang;
+      });
       this.cameras.main.fadeIn(600, 0, 0, 0);
     }
     update(time, dms) {
@@ -40,7 +45,7 @@
       for (let i = 0; i < 40; i++) { const x = ((ME.hash(i) * 520 + t * (6 + ME.hash(i + 2) * 14)) % 520) - 20, y = 90 + ME.hash(i + 5) * 130 + Math.sin(t + i) * 5; fb.px(x, y, 0xffe6b0, 0.4 + 0.4 * Math.sin(t * 2 + i)); }
       ME.drawFrontReeds(fb, 520 + t * 14, t, 1.2);
       fb.grade({ vig: 0.6 });
-      for (const b of this.btns) { const x = (b.x - b.w / 2) / 2, y = (b.y - b.h / 2) / 2; ME.frame(fb, x, y, b.w / 2, b.h / 2, b.on ? 0xffe6b0 : 0xc07a5a); if (b.on) fb.rect(x + 1, y + 1, b.w / 2 - 2, b.h / 2 - 2, 0x8a2f48, 0.8); }
+      for (const b of this.btns) { const x = (b.x - b.w / 2) / 2, y = (b.y - b.h / 2) / 2; ME.frame(fb, x, y, b.w / 2, b.h / 2, b.on || b.sel ? 0xffe6b0 : 0xc07a5a); if (b.on || b.sel) fb.rect(x + 1, y + 1, b.w / 2 - 2, b.h / 2 - 2, 0x8a2f48, 0.8); }
       this.stage.present(dt);
     }
   }
@@ -74,6 +79,6 @@
     window.__meGame.events.once('ready', crisp); window.addEventListener('resize', () => setTimeout(crisp, 50));
   };
   // 글꼴을 먼저 받아야 첫 화면부터 도트 글자로 나온다. 늦어지면 기본 글꼴로 시작한다
-  const fonts = ['12px Galmuri11', '15px Galmuri14', '18px Galmuri11Bold'].map(f => document.fonts ? document.fonts.load(f, '가A') : null);
+  const fonts = ['12px Galmuri11', '15px Galmuri14', '18px Galmuri11Bold'].map(f => document.fonts ? document.fonts.load(f, '가Aあ') : null);
   Promise.race([Promise.all(fonts), new Promise(r => setTimeout(r, 4000))]).then(boot, boot);
 })();
